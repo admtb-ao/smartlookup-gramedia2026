@@ -2409,21 +2409,9 @@
                 let departement = getDepartmentValue(dbRow) || '-';
                 let pengarang = dbRow['PENGARANG'] || '-';
 
-                const stores = storeRecordsByOrin[orinKey] || [];
-                let validStores = [];
-                let sumSold = 0, sumEoh = 0;
-
-                stores.forEach(store => {
-                    const namaToko = store.rawToko || store.namaToko || '-';
-                    const cabangRef = getBranchRef(namaToko); 
-                    const valSold = store.sold || 0;
-                    const valEoh = store.eoh || 0;
-                    if (valSold > 0 || valEoh > 0) {
-                        sumSold += valSold;
-                        sumEoh += valEoh;
-                        validStores.push({ namaToko, cabangRef, valSold, valEoh });
-                    }
-                });
+                let validStores = getCombinedStoreRowsForItem(orinKey).filter(r=>r.valSold||r.valEohHist||r.valEohCurrent);
+                let sumSold=0,sumEohHist=0,sumEohCurrent=0;
+                validStores.forEach(r=>{sumSold+=r.valSold;sumEohHist+=r.valEohHist;sumEohCurrent+=r.valEohCurrent;});
                 validStores.sort((a, b) => b.valSold - a.valSold);
 
                 let rowsData = [
@@ -2439,14 +2427,16 @@
                     ["STOK BSOFT:", String(stokBsoft)],
                     ["KATEGORI:", kategori],
                     ["DEPARTEMENT:", departement],
+                    ["PERIODE:", document.getElementById('data-month-select').selectedOptions[0].text],
                     ["TOTAL SOLD:", String(sumSold)],
-                    ["TOTAL EOH:", String(sumEoh)],
+                    ["TOTAL EOH HISTORIS:", String(sumEohHist)],
+                    ["TOTAL EOH TERKINI:", String(sumEohCurrent)],
                     [],
-                    ["Nama Toko", "Cabang Referensi", "SOLD (TERJUAL BULAN INI)", "EOH (STOK AKHIR GRAMEDIA)"]
+                    ["Nama Toko", "Cabang Referensi", "SOLD (BULAN DIPILIH)", "EOH HISTORIS", "EOH TERKINI"]
                 ];
 
                 validStores.forEach(st => {
-                    rowsData.push([st.namaToko, st.cabangRef, st.valSold, st.valEoh]);
+                    rowsData.push([st.namaToko, st.cabangRef, st.valSold, st.valEohHist, st.valEohCurrent]);
                 });
 
                 const sheet = XLSX.utils.aoa_to_sheet(rowsData);
@@ -2589,25 +2579,9 @@
         }
 
         function exportDetailToExcel() {
-            const tbody = document.getElementById('detailBody'); const rows = tbody.querySelectorAll('tr');
-            if (rows.length === 0 || (rows.length === 1 && rows[0].innerText.includes("Tidak ada"))) return alert("Tidak ada data untuk di-export.");
-            const toNum = (val) => { let str = String(val).trim(); if (str === '' || str === '-') return str; let num = Number(str); return isNaN(num) ? str : num; };
-            let aoa = [
-                ["LAPORAN DATA BUKU GRAMEDIA"], ["Dicetak pada:", document.getElementById('pdf-print-date').innerText], [],
-                ["ID ORIN:", document.getElementById('mdl-id').innerText], ["KODE BSOFT:", document.getElementById('mdl-kode').innerText], 
-                ["JUDUL ITEM:", document.getElementById('mdl-judul').innerText], 
-                ["PENGARANG:", document.getElementById('mdl-pengarang').innerText], 
-                ["HARGA:", String(document.getElementById('mdl-harga').innerText)], 
-                ["STOK BSOFT:", String(document.getElementById('mdl-stokbsoft').innerText)], 
-                ["KATEGORI:", document.getElementById('mdl-kategori').innerText],
-                ["RACK:", (document.getElementById('mdl-rack')?.innerText || '-')],
-                ["TOTAL SOLD:", String(document.getElementById('mdl-totalsold').innerText)], 
-                ["TOTAL EOH:", String(document.getElementById('mdl-totaleoh').innerText)], [],
-                ["Nama Toko", "Cabang Referensi", "SOLD (TERJUAL BULAN INI)", "EOH (STOK AKHIR GRAMEDIA)"]
-            ];
-            rows.forEach(row => { let cols = row.querySelectorAll('td'); if (cols.length === 4) aoa.push([cols[0].innerText, cols[1].innerText, toNum(cols[2].innerText), toNum(cols[3].innerText)]); });
-            const sheet = XLSX.utils.aoa_to_sheet(aoa); sheet['!cols'] = getColWidths(aoa, true);
-            const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, sheet, "Data_Buku_Per_Toko"); XLSX.writeFile(workbook, currentDetailFileName + ".xlsx");
+            const rows=[...document.querySelectorAll('#detailBody tr')];if(!rows.length||rows[0].innerText.includes('Tidak ada'))return alert('Tidak ada data untuk di-export.');
+            const aoa=[['LAPORAN DATA BUKU GRAMEDIA'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['ID ORIN:',document.getElementById('mdl-id').innerText],['Judul:',document.getElementById('mdl-judul').innerText],['TOTAL SOLD:',document.getElementById('mdl-totalsold').innerText],['TOTAL EOH HISTORIS:',document.getElementById('mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('mdl-totaleoh-current').innerText],[],['Nama Toko','Cabang Referensi','SOLD (BULAN DIPILIH)','EOH HISTORIS','EOH TERKINI']];
+            rows.forEach(r=>{const c=r.querySelectorAll('td');if(c.length===5)aoa.push([...c].map(x=>x.innerText));});const sh=XLSX.utils.aoa_to_sheet(aoa);sh['!cols']=getColWidths(aoa,true);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,'Data_Buku_Per_Toko');XLSX.writeFile(wb,currentDetailFileName+'.xlsx');
         }
         
         function exportDetailToPDF() {
@@ -2620,40 +2594,9 @@
         }
 
         function exportStoreDetailToExcel() {
-            if (!currentValidRecords || currentValidRecords.length === 0) return alert("Tidak ada data untuk di-export.");
-            const toNum = (val) => {
-                if (val === '' || val === null || val === undefined || val === '-') return val ?? '';
-                const num = Number(val);
-                return Number.isNaN(num) ? val : num;
-            };
-            const aoa = [
-                ["LAPORAN DATA & STOK TOKO"],
-                ["Dicetak pada:", document.getElementById('store-pdf-print-date').innerText],
-                [],
-                ["LOKASI TOKO:", document.getElementById('mdl-store-name').innerText],
-                ["TOTAL SOLD:", String(document.getElementById('store-mdl-totalsold').innerText)],
-                ["TOTAL EOH:", String(document.getElementById('store-mdl-totaleoh').innerText)],
-                [],
-                ["ID ORIN", "Judul Item", "Harga", "Stok BSOFT", "Kategori", "DEPARTEMENT", "RACK", "SOLD (TERJUAL BULAN INI)", "EOH (STOK AKHIR GRAMEDIA)"]
-            ];
-            currentValidRecords.forEach(item => {
-                aoa.push([
-                    item.idOrin || '',
-                    item.judulItem || '-',
-                    toNum(item.harga),
-                    toNum(item.stokBsoft),
-                    item.kategori || '-',
-                    item.departement || '-',
-                    item.rack || '-',
-                    toNum(item.valSold),
-                    toNum(item.valEoh)
-                ]);
-            });
-            const sheet = XLSX.utils.aoa_to_sheet(aoa);
-            sheet['!cols'] = getColWidths(aoa, true);
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, sheet, "Data_Buku_Toko");
-            XLSX.writeFile(workbook, currentStoreFileName + ".xlsx");
+            if(!currentValidRecords.length)return alert('Tidak ada data untuk di-export.');
+            const aoa=[['LAPORAN DATA & STOK TOKO'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['LOKASI TOKO:',document.getElementById('mdl-store-name').innerText],['TOTAL SOLD:',document.getElementById('store-mdl-totalsold').innerText],['TOTAL EOH HISTORIS:',document.getElementById('store-mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('store-mdl-totaleoh-current').innerText],[],['ID ORIN','Judul Item','Harga','Stok BSOFT','Kategori','DEPARTEMENT','RACK','SOLD (BULAN DIPILIH)','EOH HISTORIS','EOH TERKINI']];
+            currentValidRecords.forEach(x=>aoa.push([x.idOrin,x.judulItem,x.harga,x.stokBsoft,x.kategori,x.departement,x.rack,x.valSold,x.valEohHist,x.valEohCurrent]));const sh=XLSX.utils.aoa_to_sheet(aoa);sh['!cols']=getColWidths(aoa,true);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,'Data_Buku_Toko');XLSX.writeFile(wb,currentStoreFileName+'.xlsx');
         }
         
         function exportStoreDetailToPDF() {
