@@ -1943,7 +1943,7 @@
             
             const headers = Object.keys(processedData[0]).filter(k => !k.startsWith('__hidden_'));
             const previewMonthly = selectedDataMonth === 'ALL';
-            const previewExtraHeaders = previewMonthly ? MONTH_ORDER_2026.flatMap(m => [MONTH_LABELS_2026[m]+' SOLD', MONTH_LABELS_2026[m]+' EOH']).concat(['TOTAL SOLD 2026']) : [];
+            const previewExtraHeaders = previewMonthly ? MONTH_ORDER_2026.flatMap(m => [MONTH_LABELS_2026[m.toLowerCase()]+' SOLD', MONTH_LABELS_2026[m.toLowerCase()]+' EOH']).concat(['TOTAL SOLD 2026']) : [];
             if (previewMonthly) headers.push(...previewExtraHeaders.filter(h=>!headers.includes(h)));
             
             let headerRow = '<tr>';
@@ -1973,7 +1973,7 @@
 
                 headers.forEach(header => {
                     let val = rowObj[header] !== undefined ? rowObj[header] : '';
-                    if (previewMonthly && previewExtraHeaders.includes(header)) { const mm=getPreviewMonthMetrics(rowObj); const monthKey=Object.keys(MONTH_LABELS_2026).find(k=>MONTH_LABELS_2026[k]+' SOLD'===header||MONTH_LABELS_2026[k]+' EOH'===header); val=header==='TOTAL SOLD 2026'?mm.total:(header.endsWith(' SOLD')?mm[monthKey].sold:mm[monthKey].eoh); }
+                    if (previewMonthly && previewExtraHeaders.includes(header)) { const mm=getPreviewMonthMetrics(rowObj); const monthKey=MONTH_ORDER_2026.find(k=>MONTH_LABELS_2026[k.toLowerCase()]+' SOLD'===header||MONTH_LABELS_2026[k.toLowerCase()]+' EOH'===header); val=header==='TOTAL SOLD 2026'?mm.total:(header.endsWith(' SOLD')?mm[monthKey].sold:mm[monthKey].eoh); }
                     
                     if (header === 'AKSI') {
                         if (val === 'DETAIL_BUKU') {
@@ -2665,7 +2665,7 @@
             const rows=getCombinedStoreRowsForItem(idOrin).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).map(x=>({...x,monthly:selectedDataMonth==='ALL'?getMonthlyBreakdownForItemStore(idOrin,x.namaToko):null})).sort((a,b)=>b.valSold-a.valSold);currentValidStores=rows;
             let sold=0,hist=0,current=0;
             const all=selectedDataMonth==='ALL';
-            const heads=all?MONTH_ORDER_2026.map(m=>`<th class="py-2 px-2 border-b">${MONTH_LABELS_2026[m]} SOLD</th><th class="py-2 px-2 border-b">${MONTH_LABELS_2026[m]} EOH</th>`).join(''):'';
+            const heads=all?MONTH_ORDER_2026.map(m=>`<th class="py-2 px-2 border-b">${MONTH_LABELS_2026[m.toLowerCase()]} SOLD</th><th class="py-2 px-2 border-b">${MONTH_LABELS_2026[m.toLowerCase()]} EOH</th>`).join(''):'';
             document.getElementById('detailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;const monthly=all?MONTH_ORDER_2026.map(m=>`<td class="py-2 px-2 border-b">${x.monthly[m].sold}</td><td class="py-2 px-2 border-b">${x.monthly[m].eoh}</td>`).join(''):'';return `<tr><td class="py-2 px-3 text-left border-b">${x.namaToko}</td><td class="py-2 px-3 border-b">${x.cabangRef}</td>${monthly}<td class="py-2 px-3 font-bold text-blue-600">${x.valSold}</td><td class="py-2 px-3 font-bold text-amber-600">${x.valEohHist}</td><td class="py-2 px-3 font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="30">Tidak ada data untuk periode ini.</td></tr>';
             const table=document.getElementById('detailBody').closest('table');const header=table?.querySelector('thead tr');if(header){header.innerHTML='<th>Nama Toko</th><th>Cabang Referensi</th>'+heads+'<th>Total SOLD 2026</th><th>EOH Histori Terakhir</th><th>EOH Terkini</th>';}
             document.getElementById('mdl-totalsold').innerText=sold;document.getElementById('mdl-totaleoh-hist').innerText=hist;document.getElementById('mdl-totaleoh-current').innerText=current;document.getElementById('detailModal').classList.remove('hidden');setTimeout(()=>buildChartBuku(rows),100);
@@ -2675,7 +2675,7 @@
         function lihatDetailKatalog(namaToko){
             document.getElementById('mdl-store-name').innerText=namaToko;const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('store-pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;currentStoreFileName=`Data_Buku_${ds}_${namaToko.replace(/[^a-zA-Z0-9 ]/g,'').trim().replace(/\s+/g,'-').toUpperCase()}`;
             const rows=getCombinedItemRowsForStore(namaToko).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).map(x=>{const db=dbMapByOrin[cleanStr(x.idOrin)]||database.find(r=>cleanStr(r['ID ORIN'])===cleanStr(x.idOrin))||{};return {...x,judulItem:db['JUDUL ITEM']||x.judulItem||'-',harga:db['HARGA']??'-',stokBsoft:db['STOK BSOFT']??'-',kategori:db['KATEGORI']||'-',departement:getDepartmentValue(db)||'-',rack:getRackValue(db)||'-',monthly:selectedDataMonth==='ALL'?getMonthlyBreakdownForStoreItem(namaToko,x.idOrin):null};}).sort((a,b)=>b.valSold-a.valSold);currentValidRecords=rows;
-            let sold=0,hist=0,current=0;const all=selectedDataMonth==='ALL';const heads=all?MONTH_ORDER_2026.map(m=>`<th>${MONTH_LABELS_2026[m]} SOLD</th><th>${MONTH_LABELS_2026[m]} EOH</th>`).join(''):'';
+            let sold=0,hist=0,current=0;const all=selectedDataMonth==='ALL';const heads=all?MONTH_ORDER_2026.map(m=>`<th>${MONTH_LABELS_2026[m.toLowerCase()]} SOLD</th><th>${MONTH_LABELS_2026[m.toLowerCase()]} EOH</th>`).join(''):'';
             document.getElementById('storeDetailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;const monthly=all?MONTH_ORDER_2026.map(m=>`<td>${x.monthly[m].sold}</td><td>${x.monthly[m].eoh}</td>`).join(''):'';return `<tr><td>${x.idOrin}</td><td class="text-left">${x.judulItem}</td><td>${x.harga}</td><td>${x.stokBsoft}</td><td>${x.kategori}</td><td>${x.departement}</td><td>${x.rack}</td>${monthly}<td class="font-bold text-blue-600">${x.valSold}</td><td class="font-bold text-amber-600">${x.valEohHist}</td><td class="font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="40">Tidak ada data untuk periode ini.</td></tr>';
             const table=document.getElementById('storeDetailBody').closest('table');const header=table?.querySelector('thead tr');if(header)header.innerHTML='<th>ID ORIN</th><th>Judul Item</th><th>Harga</th><th>Stok BSOFT</th><th>Kategori</th><th>DEPARTEMENT</th><th>RACK</th>'+heads+'<th>Total SOLD 2026</th><th>EOH Histori Terakhir</th><th>EOH Terkini</th>';
             document.getElementById('store-mdl-totalsold').innerText=sold;document.getElementById('store-mdl-totaleoh-hist').innerText=hist;document.getElementById('store-mdl-totaleoh-current').innerText=current;document.getElementById('storeModal').classList.remove('hidden');setTimeout(()=>buildChartToko(rows),100);
@@ -2711,7 +2711,7 @@
                     cleanRow[key] = row[key];
                     if (key === 'JUDUL ITEM' && !row.hasOwnProperty('PENGARANG')) cleanRow['PENGARANG'] = row['__hidden_pengarang'] || '-';
                 }
-                if(all){const mm=getPreviewMonthMetrics(row);MONTH_ORDER_2026.forEach(m=>{cleanRow[MONTH_LABELS_2026[m]+' SOLD']=mm[m].sold;cleanRow[MONTH_LABELS_2026[m]+' EOH']=mm[m].eoh;});cleanRow['TOTAL SOLD 2026']=mm.total;}
+                if(all){const mm=getPreviewMonthMetrics(row);MONTH_ORDER_2026.forEach(m=>{cleanRow[MONTH_LABELS_2026[m.toLowerCase()]+' SOLD']=mm[m].sold;cleanRow[MONTH_LABELS_2026[m.toLowerCase()]+' EOH']=mm[m].eoh;});cleanRow['TOTAL SOLD 2026']=mm.total;}
                 return cleanRow;
             });
             const sheet = XLSX.utils.json_to_sheet(exportData);sheet['!cols'] = getColWidths(exportData, false);
@@ -2720,7 +2720,7 @@
         }
         function exportDetailToExcel(){
             const all=selectedDataMonth==='ALL';if(!currentValidStores.length)return alert('Tidak ada data untuk di-export.');
-            const aoa=[['LAPORAN DATA BUKU GRAMEDIA'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['ID ORIN:',document.getElementById('mdl-id').innerText],['Judul:',document.getElementById('mdl-judul').innerText],['TOTAL SOLD:',document.getElementById('mdl-totalsold').innerText],['EOH HISTORIS TERAKHIR:',document.getElementById('mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('mdl-totaleoh-current').innerText],[],['Nama Toko','Cabang Referensi',...(all?MONTH_ORDER_2026.flatMap(m=>[`${MONTH_LABELS_2026[m]} SOLD`,`${MONTH_LABELS_2026[m]} EOH`]):['SOLD (BULAN DIPILIH)','EOH HISTORIS']), 'TOTAL SOLD 2026','EOH HISTORIS TERAKHIR','EOH TERKINI']];
+            const aoa=[['LAPORAN DATA BUKU GRAMEDIA'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['ID ORIN:',document.getElementById('mdl-id').innerText],['Judul:',document.getElementById('mdl-judul').innerText],['TOTAL SOLD:',document.getElementById('mdl-totalsold').innerText],['EOH HISTORIS TERAKHIR:',document.getElementById('mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('mdl-totaleoh-current').innerText],[],['Nama Toko','Cabang Referensi',...(all?MONTH_ORDER_2026.flatMap(m=>[`${MONTH_LABELS_2026[m.toLowerCase()]} SOLD`,`${MONTH_LABELS_2026[m.toLowerCase()]} EOH`]):['SOLD (BULAN DIPILIH)','EOH HISTORIS']), 'TOTAL SOLD 2026','EOH HISTORIS TERAKHIR','EOH TERKINI']];
             currentValidStores.forEach(x=>aoa.push([x.namaToko,x.cabangRef,...(all?MONTH_ORDER_2026.flatMap(m=>[x.monthly[m].sold,x.monthly[m].eoh]):[x.valSold,x.valEohHist]),x.valSold,x.valEohHist,x.valEohCurrent]));
             const sh=XLSX.utils.aoa_to_sheet(aoa);sh['!cols']=getColWidths(aoa,true);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,'Data_Buku_Per_Toko');XLSX.writeFile(wb,currentDetailFileName+'.xlsx');
         }
@@ -2735,7 +2735,7 @@
 
         function exportStoreDetailToExcel(){
             if(!currentValidRecords.length)return alert('Tidak ada data untuk di-export.');const all=selectedDataMonth==='ALL';
-            const aoa=[['LAPORAN DATA & STOK TOKO'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['LOKASI TOKO:',document.getElementById('mdl-store-name').innerText],['TOTAL SOLD:',document.getElementById('store-mdl-totalsold').innerText],['EOH HISTORIS TERAKHIR:',document.getElementById('store-mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('store-mdl-totaleoh-current').innerText],[],['ID ORIN','Judul Item','Harga','Stok BSOFT','Kategori','DEPARTEMENT','RACK',...(all?MONTH_ORDER_2026.flatMap(m=>[`${MONTH_LABELS_2026[m]} SOLD`,`${MONTH_LABELS_2026[m]} EOH`]):['SOLD (BULAN DIPILIH)','EOH HISTORIS']),'TOTAL SOLD 2026','EOH HISTORIS TERAKHIR','EOH TERKINI']];
+            const aoa=[['LAPORAN DATA & STOK TOKO'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['LOKASI TOKO:',document.getElementById('mdl-store-name').innerText],['TOTAL SOLD:',document.getElementById('store-mdl-totalsold').innerText],['EOH HISTORIS TERAKHIR:',document.getElementById('store-mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('store-mdl-totaleoh-current').innerText],[],['ID ORIN','Judul Item','Harga','Stok BSOFT','Kategori','DEPARTEMENT','RACK',...(all?MONTH_ORDER_2026.flatMap(m=>[`${MONTH_LABELS_2026[m.toLowerCase()]} SOLD`,`${MONTH_LABELS_2026[m.toLowerCase()]} EOH`]):['SOLD (BULAN DIPILIH)','EOH HISTORIS']),'TOTAL SOLD 2026','EOH HISTORIS TERAKHIR','EOH TERKINI']];
             currentValidRecords.forEach(x=>aoa.push([x.idOrin,x.judulItem,x.harga,x.stokBsoft,x.kategori,x.departement,x.rack,...(all?MONTH_ORDER_2026.flatMap(m=>[x.monthly[m].sold,x.monthly[m].eoh]):[x.valSold,x.valEohHist]),x.valSold,x.valEohHist,x.valEohCurrent]));
             const sh=XLSX.utils.aoa_to_sheet(aoa);sh['!cols']=getColWidths(aoa,true);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,'Data_Buku_Toko');XLSX.writeFile(wb,currentStoreFileName+'.xlsx');
         }
