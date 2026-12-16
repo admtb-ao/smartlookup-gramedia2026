@@ -1895,6 +1895,21 @@
             checkboxes.forEach(chk => chk.checked = masterCheckbox.checked);
         }
 
+        function getPreviewMonthMetrics(row){
+            const id=row.__hidden_orin||row['ID ORIN']||row['ItemID']||'';
+            const store=row['NAMA TOKO TERDAFTAR']||row['NAMA TOKO']||'';
+            const out={};let total=0;
+            MONTH_ORDER_2026.forEach(m=>{
+                let records=[];
+                if(id) records=monthlyStoreRecordsByOrin[m]?.[cleanStr(id)]||[];
+                else if(store) records=monthlyStoreRecordsByToko[m]?.[cleanStr(store)]||[];
+                const filtered=(id&&store)?records.filter(x=>cleanStr(x.rawToko)===cleanStr(store)):records;
+                const sold=filtered.reduce((a,x)=>a+(Number(x.sold)||0),0);
+                const eoh=filtered.reduce((a,x)=>a+(Number(x.eoh)||0),0);
+                out[m]={sold,eoh};total+=sold;
+            });
+            out.total=total;return out;
+        }
         function renderPreview() {
             if (processedData.length === 0) {
                 document.getElementById('preview-section').classList.add('hidden');
@@ -1927,6 +1942,9 @@
             const tbody = document.getElementById('table-body');
             
             const headers = Object.keys(processedData[0]).filter(k => !k.startsWith('__hidden_'));
+            const previewMonthly = selectedDataMonth === 'ALL';
+            const previewExtraHeaders = previewMonthly ? MONTH_ORDER_2026.flatMap(m => [MONTH_LABELS_2026[m]+' SOLD', MONTH_LABELS_2026[m]+' EOH']).concat(['TOTAL SOLD 2026']) : [];
+            if (previewMonthly) headers.push(...previewExtraHeaders.filter(h=>!headers.includes(h)));
             
             let headerRow = '<tr>';
             headerRow += `<th class="py-2 px-2 border-b border-gray-600 text-center w-10"><input type="checkbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded cursor-pointer" title="Pilih Semua"></th>`;
@@ -1955,6 +1973,7 @@
 
                 headers.forEach(header => {
                     let val = rowObj[header] !== undefined ? rowObj[header] : '';
+                    if (previewMonthly && previewExtraHeaders.includes(header)) { const mm=getPreviewMonthMetrics(rowObj); const monthKey=Object.keys(MONTH_LABELS_2026).find(k=>MONTH_LABELS_2026[k]+' SOLD'===header||MONTH_LABELS_2026[k]+' EOH'===header); val=header==='TOTAL SOLD 2026'?mm.total:(header.endsWith(' SOLD')?mm[monthKey].sold:mm[monthKey].eoh); }
                     
                     if (header === 'AKSI') {
                         if (val === 'DETAIL_BUKU') {
@@ -2685,27 +2704,20 @@
 
         function exportToExcel() {
             if (!processedData || processedData.length === 0) return;
-            
+            const all=selectedDataMonth==='ALL';
             const exportData = processedData.map(row => {
                 let cleanRow = {};
-                for (let key in row) {
-                    if (!key.startsWith('__hidden_')) {
-                        cleanRow[key] = row[key];
-                        // Sisipkan kolom pengarang khusus setelah judul item HANYA JIKA belum ada (user tidak centang checkbox)
-                        if (key === 'JUDUL ITEM' && !row.hasOwnProperty('PENGARANG')) {
-                            cleanRow['PENGARANG'] = row['__hidden_pengarang'] || '-';
-                        }
-                    }
+                for (let key in row) if (!key.startsWith('__hidden_')) {
+                    cleanRow[key] = row[key];
+                    if (key === 'JUDUL ITEM' && !row.hasOwnProperty('PENGARANG')) cleanRow['PENGARANG'] = row['__hidden_pengarang'] || '-';
                 }
+                if(all){const mm=getPreviewMonthMetrics(row);MONTH_ORDER_2026.forEach(m=>{cleanRow[MONTH_LABELS_2026[m]+' SOLD']=mm[m].sold;cleanRow[MONTH_LABELS_2026[m]+' EOH']=mm[m].eoh;});cleanRow['TOTAL SOLD 2026']=mm.total;}
                 return cleanRow;
             });
-            
-            const sheet = XLSX.utils.json_to_sheet(exportData); 
-            sheet['!cols'] = getColWidths(exportData, false);
-            const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, sheet, "Data_Hasil_Lookup"); 
+            const sheet = XLSX.utils.json_to_sheet(exportData);sheet['!cols'] = getColWidths(exportData, false);
+            const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, sheet, "Data_Hasil_Lookup");
             XLSX.writeFile(workbook, "Data_Lengkap_AutoLookup.xlsx");
         }
-
         function exportDetailToExcel(){
             const all=selectedDataMonth==='ALL';if(!currentValidStores.length)return alert('Tidak ada data untuk di-export.');
             const aoa=[['LAPORAN DATA BUKU GRAMEDIA'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['ID ORIN:',document.getElementById('mdl-id').innerText],['Judul:',document.getElementById('mdl-judul').innerText],['TOTAL SOLD:',document.getElementById('mdl-totalsold').innerText],['EOH HISTORIS TERAKHIR:',document.getElementById('mdl-totaleoh-hist').innerText],['TOTAL EOH TERKINI:',document.getElementById('mdl-totaleoh-current').innerText],[],['Nama Toko','Cabang Referensi',...(all?MONTH_ORDER_2026.flatMap(m=>[`${MONTH_LABELS_2026[m]} SOLD`,`${MONTH_LABELS_2026[m]} EOH`]):['SOLD (BULAN DIPILIH)','EOH HISTORIS']), 'TOTAL SOLD 2026','EOH HISTORIS TERAKHIR','EOH TERKINI']];
