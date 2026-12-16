@@ -697,7 +697,7 @@
                 rawDataRo = []; filteredRoData = [];
                 availableCategories.clear();
                 
-                let csvMainText, csvStoreText, csvBranchText, csvSalesText, csvRoText;
+                let csvMainText, csvStoreText, csvBranchText, csvSalesText, csvRoText, csvMonthlyStoreText;
                 
                 if (!forceRefresh && localStorage.getItem('cacheCsvMain') && localStorage.getItem('cacheCsvStore') && localStorage.getItem('cacheCsvBranch') && localStorage.getItem('cacheCsvSales') && localStorage.getItem('cacheCsvRo')) {
                     csvMainText = localStorage.getItem('cacheCsvMain');
@@ -721,9 +721,7 @@
                     csvBranchText = await resBranch.text();
                     csvSalesText = await resSales.text();
                     csvRoText = await resRo.text();
-                    const csvMonthlyStoreText = await resMonthlyStore.text();
-                    if (!csvMonthlyStoreText || csvMonthlyStoreText.toLowerCase().includes('<html')) throw new Error('Database bulanan tidak dapat diakses. Periksa izin akses Google Sheet.');
-                    window.__monthlyStoreCsvText = csvMonthlyStoreText;
+                    csvMonthlyStoreText = await resMonthlyStore.text();
                     
                     try {
                         localStorage.setItem('cacheCsvMain', csvMainText);
@@ -733,6 +731,12 @@
                         localStorage.setItem('cacheCsvRo', csvRoText);
                     } catch (err) { console.warn("Cache quota exceeded"); }
                 }
+                if (!csvMonthlyStoreText) {
+                    const monthlyResponse = await fetch(`${csvUrlMonthlyStore}&t=${Date.now()}`);
+                    csvMonthlyStoreText = await monthlyResponse.text();
+                }
+                if (!csvMonthlyStoreText || csvMonthlyStoreText.toLowerCase().includes('<html')) throw new Error('Database bulanan tidak dapat diakses. Periksa izin akses Google Sheet.');
+                window.__monthlyStoreCsvText = csvMonthlyStoreText;
 
                 // 1. Parsing Master Buku
                 Papa.parse(csvMainText, {
@@ -858,10 +862,11 @@
                 });
 
                 // 3B. Parsing data histori per item, toko, dan bulan.
-                Papa.parse(window.__monthlyStoreCsvText || '', {header:true,skipEmptyLines:true,worker:true,complete:function(results){
+                await new Promise(resolve => Papa.parse(window.__monthlyStoreCsvText || '', {header:true,skipEmptyLines:true,worker:true,complete:function(results){
                     const aliases={JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
                     results.data.forEach(row=>{const rawId=row['Item Id']??row['Item ID']??row['ID ORIN']??'';const id=cleanStr(rawId);const rawStore=row['Nama Toko']??row['Toko']??'';const store=cleanStr(rawStore);const rawMonth=String(row['Bulan']??row['Periode']??'').trim().toUpperCase();let month=aliases[rawMonth];if(!month&&/^\\d{1,2}$/.test(rawMonth))month=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGS','SEP','OKT','NOV','DES'][Number(rawMonth)-1];if(!month&&rawMonth)month=aliases[rawMonth.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').split(/[\\s/-]/)[0]];if(!id||!store||!month)return;const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(row['Judul']??row['Judul Item']??''),sold:parseNum(row['SOLD (PO)']??row['SOLD']??0),eoh:parseNum(row['EOH']??0),month};(monthlyStoreRecordsByOrin[month]??={});(monthlyStoreRecordsByOrin[month][id]??=[]).push(rec);(monthlyStoreRecordsByToko[month]??={});(monthlyStoreRecordsByToko[month][store]??=[]).push(rec);(monthlyItemSummaryByMonth[month]??={});(monthlyItemSummaryByMonth[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;monthlyItemSummaryByMonth[month][id].totalEoh+=rec.eoh;});
-                }});
+                    resolve();
+                }}));
 
                 // 4. Parsing Data Penjualan Histori Bulanan
                 Papa.parse(csvSalesText, {
@@ -1251,7 +1256,7 @@
                         '__hidden_pengarang': match['PENGARANG'] || '-'
                     };
                 });
-                sortCol = 'SOLD (TERJUAL BULAN INI)'; 
+                sortCol = 'SOLD (BULAN DIPILIH)'; 
                 sortAsc = false; 
                 resetFilterAndPage();
                 doSortData();
@@ -1496,7 +1501,7 @@
                         '__hidden_pengarang': match['PENGARANG'] || '-'
                     };
                 });
-                sortCol = 'SOLD (TERJUAL BULAN INI)'; 
+                sortCol = 'SOLD (BULAN DIPILIH)'; 
                 sortAsc = false; 
                 resetFilterAndPage();
                 doSortData();
@@ -1513,10 +1518,10 @@
         }
 
         function searchStoreManual() {
-            if (Object.keys(storeRecordsByToko).length === 0) return alert("Database Toko belum siap atau kosong.");
+            if (Object.keys(storeRecordsByToko).length === 0 && Object.keys(monthlyStoreRecordsByToko[selectedDataMonth] || {}).length === 0) return alert("Database Toko belum siap atau kosong.");
             const rawVal = document.getElementById('store-search-input').value;
 
-            let uniqueStores = Object.keys(storeRecordsByToko);
+            let uniqueStores = [...new Set([...Object.keys(storeRecordsByToko), ...Object.keys(monthlyStoreRecordsByToko[selectedDataMonth] || {})])];
             let matchedStoreNames = [];
 
             if (!rawVal.trim()) {
@@ -1530,7 +1535,7 @@
 
             if (matchedStoreNames.length > 0) {
                 processedData = matchedStoreNames.map(storeName => ({ 
-                    'NAMA TOKO TERDAFTAR': storeRecordsByToko[storeName][0].rawToko || storeName, 
+                    'NAMA TOKO TERDAFTAR': storeRecordsByToko[storeName]?.[0]?.rawToko || getMonthlyRecordsForStore(storeName)[0]?.rawToko || storeName, 
                     'AKSI': 'DETAIL_TOKO' 
                 }));
                 resetFilterAndPage();
@@ -2537,7 +2542,7 @@
         function lihatDetail(idOrin,kodeBsoft,judulItem,harga,stokBsoft){document.getElementById('mdl-id').innerText=idOrin;document.getElementById('mdl-kode').innerText=kodeBsoft;document.getElementById('mdl-judul').innerText=judulItem;document.getElementById('mdl-harga').innerText=harga;document.getElementById('mdl-stokbsoft').innerText=stokBsoft;const db=dbMapByOrin[cleanStr(idOrin)];document.getElementById('mdl-kategori').innerText=db?(db['KATEGORI']||'-'):'-';document.getElementById('mdl-departement').innerText=getDepartmentValue(db)||'-';document.getElementById('mdl-rack').innerText=getRackValue(db)||'-';document.getElementById('mdl-pengarang').innerText=db?(db['PENGARANG']||'-'):'-';const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;currentDetailFileName=`Detail_Toko_${ds}_${judulItem.replace(/[^a-zA-Z0-9 ]/g,'').trim().replace(/\\s+/g,'-').toUpperCase()}`;const rows=getCombinedStoreRowsForItem(idOrin).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).sort((a,b)=>b.valSold-a.valSold);currentValidStores=rows;let sold=0,hist=0,current=0;document.getElementById('detailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;return `<tr><td class="py-2 px-3 text-left border-b">${x.namaToko}</td><td class="py-2 px-3 border-b">${x.cabangRef}</td><td class="py-2 px-3 font-bold text-blue-600">${x.valSold}</td><td class="py-2 px-3 font-bold text-amber-600">${x.valEohHist}</td><td class="py-2 px-3 font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="5">Tidak ada data untuk periode ini.</td></tr>';document.getElementById('mdl-totalsold').innerText=sold;document.getElementById('mdl-totaleoh-hist').innerText=hist;document.getElementById('mdl-totaleoh-current').innerText=current;document.getElementById('detailModal').classList.remove('hidden');setTimeout(()=>buildChartBuku(rows),100);}
         function closeModal() { document.getElementById('detailModal').classList.add('hidden'); }
 
-        function lihatDetailKatalog(namaToko){document.getElementById('mdl-store-name').innerText=namaToko;const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('store-pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;currentStoreFileName=`Data_Buku_${ds}_${namaToko.replace(/[^a-zA-Z0-9 ]/g,'').trim().replace(/\\s+/g,'-').toUpperCase()}`;const rows=getCombinedItemRowsForStore(namaToko).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).map(x=>{const db=dbMapByOrin[cleanStr(x.idOrin)]||database.find(r=>cleanStr(r['ID ORIN'])===cleanStr(x.idOrin))||{};return {...x,harga:db['HARGA']??'-',stokBsoft:db['STOK BSOFT']??'-',kategori:db['KATEGORI']||'-',departement:getDepartmentValue(db)||'-',rack:getRackValue(db)||'-'};}).sort((a,b)=>b.valSold-a.valSold);currentValidRecords=rows;let sold=0,hist=0,current=0;document.getElementById('storeDetailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;return `<tr><td>${x.idOrin}</td><td class="text-left">${x.judulItem}</td><td>${x.harga}</td><td>${x.stokBsoft}</td><td>${x.kategori}</td><td>${x.departement}</td><td>${x.rack}</td><td class="font-bold text-blue-600">${x.valSold}</td><td class="font-bold text-amber-600">${x.valEohHist}</td><td class="font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="10">Tidak ada data untuk periode ini.</td></tr>';document.getElementById('store-mdl-totalsold').innerText=sold;document.getElementById('store-mdl-totaleoh-hist').innerText=hist;document.getElementById('store-mdl-totaleoh-current').innerText=current;document.getElementById('storeModal').classList.remove('hidden');setTimeout(()=>buildChartToko(rows),100);}
+        function lihatDetailKatalog(namaToko){document.getElementById('mdl-store-name').innerText=namaToko;const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('store-pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;currentStoreFileName=`Data_Buku_${ds}_${namaToko.replace(/[^a-zA-Z0-9 ]/g,'').trim().replace(/\\s+/g,'-').toUpperCase()}`;const rows=getCombinedItemRowsForStore(namaToko).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).map(x=>{const db=dbMapByOrin[cleanStr(x.idOrin)]||database.find(r=>cleanStr(r['ID ORIN'])===cleanStr(x.idOrin))||{};return {...x,judulItem:db['JUDUL ITEM']||x.judulItem||'-',harga:db['HARGA']??'-',stokBsoft:db['STOK BSOFT']??'-',kategori:db['KATEGORI']||'-',departement:getDepartmentValue(db)||'-',rack:getRackValue(db)||'-'};}).sort((a,b)=>b.valSold-a.valSold);currentValidRecords=rows;let sold=0,hist=0,current=0;document.getElementById('storeDetailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;return `<tr><td>${x.idOrin}</td><td class="text-left">${x.judulItem}</td><td>${x.harga}</td><td>${x.stokBsoft}</td><td>${x.kategori}</td><td>${x.departement}</td><td>${x.rack}</td><td class="font-bold text-blue-600">${x.valSold}</td><td class="font-bold text-amber-600">${x.valEohHist}</td><td class="font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="10">Tidak ada data untuk periode ini.</td></tr>';document.getElementById('store-mdl-totalsold').innerText=sold;document.getElementById('store-mdl-totaleoh-hist').innerText=hist;document.getElementById('store-mdl-totaleoh-current').innerText=current;document.getElementById('storeModal').classList.remove('hidden');setTimeout(()=>buildChartToko(rows),100);}
         function closeStoreModal() { document.getElementById('storeModal').classList.add('hidden'); }
 
         function getColWidths(dataArray, isAoa = false) {
