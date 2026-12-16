@@ -2560,11 +2560,11 @@
                     ["TOTAL EOH HISTORIS:", String(sumEohHist)],
                     ["TOTAL EOH TERKINI:", String(sumEohCurrent)],
                     [],
-                    ["Nama Toko", "Cabang Referensi", "SOLD (BULAN DIPILIH)", "EOH HISTORIS", "EOH TERKINI"]
+                    ["Nama Toko", "Cabang Referensi", ...(selectedDataMonth==='ALL'?MONTH_ORDER_2026.flatMap(m=>[`${MONTH_LABELS_2026[m.toLowerCase()]} SOLD`,`${MONTH_LABELS_2026[m.toLowerCase()]} EOH`]):["SOLD (BULAN DIPILIH)","EOH HISTORIS"]), "TOTAL SOLD 2026", "EOH HISTORIS TERAKHIR", "EOH TERKINI"]
                 ];
 
                 validStores.forEach(st => {
-                    rowsData.push([st.namaToko, st.cabangRef, st.valSold, st.valEohHist, st.valEohCurrent]);
+                    const monthly=selectedDataMonth==='ALL'?getMonthlyBreakdownForItemStore(orinKey,st.namaToko):null; rowsData.push([st.namaToko,st.cabangRef,...(monthly?MONTH_ORDER_2026.flatMap(m=>[monthly[m].sold,monthly[m].eoh]):[st.valSold,st.valEohHist]),st.valSold,st.valEohHist,st.valEohCurrent]);
                 });
 
                 const sheet = XLSX.utils.aoa_to_sheet(rowsData);
