@@ -89,7 +89,7 @@
         <!-- TAB 1: OPERASIONAL & LOOKUP (FITUR 1-3) -->
         <!-- ============================================== -->
         <div id="tab-operasional" class="tab-content block">
-            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan & EOH Historis</label><p class="text-xs text-emerald-800 mt-1">SOLD dan EOH Historis mengikuti bulan pilihan. EOH Terkini tetap memakai snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV" selected>November 2026</option><option value="DES">Desember 2026</option></select></div>
+            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan & EOH Historis</label><p class="text-xs text-emerald-800 mt-1">SOLD dan EOH Historis mengikuti bulan pilihan. EOH Terkini tetap memakai snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL">Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV" selected>November 2026</option><option value="DES">Desember 2026</option></select></div>
             <!-- FITUR 1: Pencarian Manual BUKU & Multi-Kategori -->
             <div class="mb-6 p-4 md:p-6 bg-blue-50 rounded-xl border border-blue-200 shadow-sm">
                 <label class="block text-gray-800 font-bold mb-2">📘 Fitur 1: Pencarian Katalog Buku</label>
@@ -864,7 +864,35 @@
                 // 3B. Parsing data histori per item, toko, dan bulan.
                 await new Promise(resolve => Papa.parse(window.__monthlyStoreCsvText || '', {header:true,skipEmptyLines:true,worker:true,complete:function(results){
                     const aliases={JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
-                    results.data.forEach(row=>{const rawId=row['Item Id']??row['Item ID']??row['ID ORIN']??'';const id=cleanStr(rawId);const rawStore=row['Nama Toko']??row['Toko']??'';const store=cleanStr(rawStore);const rawMonth=String(row['Bulan']??row['Periode']??'').trim().toUpperCase();let month=aliases[rawMonth];if(!month&&/^\\d{1,2}$/.test(rawMonth))month=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGS','SEP','OKT','NOV','DES'][Number(rawMonth)-1];if(!month&&rawMonth)month=aliases[rawMonth.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').split(/[\\s/-]/)[0]];if(!id||!store||!month)return;const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(row['Judul']??row['Judul Item']??''),sold:parseNum(row['SOLD (PO)']??row['SOLD']??0),eoh:parseNum(row['EOH']??0),month};(monthlyStoreRecordsByOrin[month]??={});(monthlyStoreRecordsByOrin[month][id]??=[]).push(rec);(monthlyStoreRecordsByToko[month]??={});(monthlyStoreRecordsByToko[month][store]??=[]).push(rec);(monthlyItemSummaryByMonth[month]??={});(monthlyItemSummaryByMonth[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;monthlyItemSummaryByMonth[month][id].totalEoh+=rec.eoh;});
+                    const monthFromValue=value=>{
+                        if(value===null||value===undefined||value==='')return '';
+                        if(value instanceof Date&&!isNaN(value))return MONTH_ORDER_2026[value.getMonth()]||'';
+                        const raw=String(value).trim().replace(/^\uFEFF/,'');
+                        const upper=raw.toUpperCase();
+                        if(aliases[upper])return aliases[upper];
+                        if(/^\d{1,2}$/.test(raw)){const n=Number(raw);return n>=1&&n<=12?MONTH_ORDER_2026[n-1]:'';}
+                        const word=upper.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[\s/-]/)[0];
+                        if(aliases[word])return aliases[word];
+                        const parsed=new Date(raw);
+                        if(!isNaN(parsed)&&parsed.getFullYear()===2026)return MONTH_ORDER_2026[parsed.getMonth()];
+                        const mdy=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+                        if(mdy&&Number(mdy[3])===2026&&Number(mdy[1])>=1&&Number(mdy[1])<=12)return MONTH_ORDER_2026[Number(mdy[1])-1];
+                        return '';
+                    };
+                    results.data.forEach(row=>{
+                        const normalized={};Object.keys(row).forEach(k=>normalized[String(k).replace(/^\uFEFF/,'').trim().toLowerCase()]=row[k]);
+                        const rawId=normalized['item id']??normalized['item_id']??normalized['itemid']??normalized['id orin']??'';
+                        const id=cleanStr(rawId);
+                        const rawStore=normalized['nama toko']??normalized['toko']??'';
+                        const store=cleanStr(rawStore);
+                        const month=monthFromValue(normalized['bulan'])||monthFromValue(normalized['periode']);
+                        if(!id||!store||!month)return;
+                        const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(normalized['judul']??normalized['judul item']??''),sold:parseNum(normalized['sold (po)']??normalized['sold']??0),eoh:parseNum(normalized['eoh']??0),month};
+                        (monthlyStoreRecordsByOrin[month]??={});(monthlyStoreRecordsByOrin[month][id]??=[]).push(rec);
+                        (monthlyStoreRecordsByToko[month]??={});(monthlyStoreRecordsByToko[month][store]??=[]).push(rec);
+                        (monthlyItemSummaryByMonth[month]??={});(monthlyItemSummaryByMonth[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;
+                        monthlyItemSummaryByMonth[month][id].totalEoh+=rec.eoh;
+                    });
                     resolve();
                 }}));
 
@@ -1285,13 +1313,68 @@
         function calcStoreData(idOrin) {
             let id = cleanStr(idOrin); if(storeSummaryMap[id]) return storeSummaryMap[id]; return {totalSold:0,totalEoh:0};
         }
-        function getMonthlyTotalsForItem(id,month=selectedDataMonth){return monthlyItemSummaryByMonth[month]?.[cleanStr(id)]||{totalSold:0,totalEoh:0};}
-        function getMonthlyRecordsForItem(id,month=selectedDataMonth){return monthlyStoreRecordsByOrin[month]?.[cleanStr(id)]||[];}
-        function getMonthlyRecordsForStore(name,month=selectedDataMonth){return monthlyStoreRecordsByToko[month]?.[cleanStr(name)]||[];}
-        function getCombinedStoreRowsForItem(id){const map={};getMonthlyRecordsForItem(id).forEach(r=>{const k=cleanStr(r.rawToko);map[k]??={namaToko:r.rawToko,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valSold+=r.sold;map[k].valEohHist+=r.eoh;});(storeRecordsByOrin[cleanStr(id)]||[]).forEach(r=>{const name=r.rawToko||r.namaToko,k=cleanStr(name);map[k]??={namaToko:name,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valEohCurrent+=r.eoh||0;});return Object.values(map).map(r=>({...r,cabangRef:getBranchRef(r.namaToko)}));}
-        function getCombinedItemRowsForStore(name){const map={};getMonthlyRecordsForStore(name).forEach(r=>{const k=cleanStr(r.rawOrin);map[k]??={idOrin:r.rawOrin,judulItem:r.judulItem,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valSold+=r.sold;map[k].valEohHist+=r.eoh;});(storeRecordsByToko[cleanStr(name)]||[]).forEach(r=>{const k=cleanStr(r.rawOrin);map[k]??={idOrin:r.rawOrin,judulItem:r.judulItem,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valEohCurrent+=r.eoh||0;});return Object.values(map);}
-        function changeDataMonth(month){selectedDataMonth=month;refreshProcessedMonthlyFields();if(!document.getElementById('detailModal').classList.contains('hidden'))lihatDetail(document.getElementById('mdl-id').innerText,document.getElementById('mdl-kode').innerText,document.getElementById('mdl-judul').innerText,document.getElementById('mdl-harga').innerText,document.getElementById('mdl-stokbsoft').innerText);if(!document.getElementById('storeModal').classList.contains('hidden'))lihatDetailKatalog(document.getElementById('mdl-store-name').innerText);}
-        function refreshProcessedMonthlyFields(){processedData.forEach(r=>{const id=r.__hidden_orin||r['ID ORIN'];if(!id)return;const m=getMonthlyTotalsForItem(id),c=calcStoreData(id);if('SOLD (BULAN DIPILIH)' in r)r['SOLD (BULAN DIPILIH)']=m.totalSold;if('EOH HISTORIS' in r)r['EOH HISTORIS']=m.totalEoh;if('EOH TERKINI' in r)r['EOH TERKINI']=c.totalEoh;});if(processedData.length){if(sortCol==='SOLD (BULAN DIPILIH)')doSortData();else renderPreview();}}
+        const MONTH_ORDER_2026=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGS','SEP','OKT','NOV','DES'];
+        function getLatestMonthlyEohForItem(id){
+            const key=cleanStr(id);
+            for(let i=MONTH_ORDER_2026.length-1;i>=0;i--){
+                const rows=monthlyStoreRecordsByOrin[MONTH_ORDER_2026[i]]?.[key];
+                if(rows&&rows.length)return rows.reduce((sum,r)=>sum+(Number(r.eoh)||0),0);
+            }
+            return 0;
+        }
+        function getMonthlyTotalsForItem(id,month=selectedDataMonth){
+            const key=cleanStr(id);
+            if(month==='ALL'){
+                let sold=0;
+                MONTH_ORDER_2026.forEach(m=>{sold+=(monthlyItemSummaryByMonth[m]?.[key]?.totalSold||0);});
+                return {totalSold:sold,totalEoh:getLatestMonthlyEohForItem(key)};
+            }
+            return monthlyItemSummaryByMonth[month]?.[key]||{totalSold:0,totalEoh:0};
+        }
+        function aggregateMonthlyRecords(rows,groupKey){
+            const grouped={};
+            rows.forEach(r=>{
+                const k=cleanStr(r[groupKey]);
+                if(!k)return;
+                if(!grouped[k])grouped[k]={...r,sold:0,eoh:0,_latestMonth:-1};
+                const g=grouped[k];
+                g.sold+=(Number(r.sold)||0);
+                const mi=MONTH_ORDER_2026.indexOf(r.month);
+                if(mi>=g._latestMonth){g.eoh=Number(r.eoh)||0;g._latestMonth=mi;g.rawToko=r.rawToko||g.rawToko;g.rawOrin=r.rawOrin||g.rawOrin;g.judulItem=r.judulItem||g.judulItem;g.month=r.month;}
+            });
+            return Object.values(grouped).map(({_latestMonth,...r})=>r);
+        }
+        function getMonthlyRecordsForItem(id,month=selectedDataMonth){
+            const key=cleanStr(id);
+            if(month==='ALL')return aggregateMonthlyRecords(MONTH_ORDER_2026.flatMap(m=>monthlyStoreRecordsByOrin[m]?.[key]||[]),'rawToko');
+            return monthlyStoreRecordsByOrin[month]?.[key]||[];
+        }
+        function getMonthlyRecordsForStore(name,month=selectedDataMonth){
+            const key=cleanStr(name);
+            if(month==='ALL')return aggregateMonthlyRecords(MONTH_ORDER_2026.flatMap(m=>monthlyStoreRecordsByToko[m]?.[key]||[]),'rawOrin');
+            return monthlyStoreRecordsByToko[month]?.[key]||[];
+        }
+        function getCombinedStoreRowsForItem(id){
+            const map={};
+            getMonthlyRecordsForItem(id).forEach(r=>{const k=cleanStr(r.rawToko);map[k]??={namaToko:r.rawToko,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valSold+=r.sold;map[k].valEohHist=r.eoh;});
+            (storeRecordsByOrin[cleanStr(id)]||[]).forEach(r=>{const name=r.rawToko||r.namaToko,k=cleanStr(name);map[k]??={namaToko:name,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valEohCurrent+=r.eoh||0;});
+            return Object.values(map).map(r=>({...r,cabangRef:getBranchRef(r.namaToko)}));
+        }
+        function getCombinedItemRowsForStore(name){
+            const map={};
+            getMonthlyRecordsForStore(name).forEach(r=>{const k=cleanStr(r.rawOrin);map[k]??={idOrin:r.rawOrin,judulItem:r.judulItem,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valSold+=r.sold;map[k].valEohHist=r.eoh;});
+            (storeRecordsByToko[cleanStr(name)]||[]).forEach(r=>{const k=cleanStr(r.rawOrin);map[k]??={idOrin:r.rawOrin,judulItem:r.judulItem,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valEohCurrent+=r.eoh||0;});
+            return Object.values(map);
+        }
+        function changeDataMonth(month){
+            selectedDataMonth=month;refreshProcessedMonthlyFields();
+            if(!document.getElementById('detailModal').classList.contains('hidden'))lihatDetail(document.getElementById('mdl-id').innerText,document.getElementById('mdl-kode').innerText,document.getElementById('mdl-judul').innerText,document.getElementById('mdl-harga').innerText,document.getElementById('mdl-stokbsoft').innerText);
+            if(!document.getElementById('storeModal').classList.contains('hidden'))lihatDetailKatalog(document.getElementById('mdl-store-name').innerText);
+        }
+        function refreshProcessedMonthlyFields(){
+            processedData.forEach(r=>{const id=r.__hidden_orin||r['ID ORIN'];if(!id)return;const m=getMonthlyTotalsForItem(id),c=calcStoreData(id);if('SOLD (BULAN DIPILIH)' in r)r['SOLD (BULAN DIPILIH)']=m.totalSold;if('EOH HISTORIS' in r)r['EOH HISTORIS']=m.totalEoh;if('EOH TERKINI' in r)r['EOH TERKINI']=c.totalEoh;});
+            if(processedData.length){if(sortCol==='SOLD (BULAN DIPILIH)')doSortData();else renderPreview();}
+        }
 
 
         // --- FITUR BARU: AUTOCOMPLETE / SUGGESTION KESELURUHAN & KEYBOARD NAVIGATION ---
@@ -2237,6 +2320,7 @@
                         <div class="text-[9px] text-gray-500 italic mt-0.5">(${escapeAttr(pengarangVal)})</div>
                         <div class="mt-1.5">
                             <button onclick="openTrendModal('${judulEsc}', '${orinEsc}', '${bsEsc}', ${arrSales})" class="text-[9px] md:text-[10px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 py-0.5 px-2 rounded font-bold shadow-sm transition inline-flex items-center gap-1">📈 Lihat Tren</button>
+                            <button onclick="lihatDetail('${orinEsc}', '${bsEsc}', '${escapeAttr(row.judul)}', '${row.harga||''}', '${row.stokBsoft||0}')" class="text-[9px] md:text-[10px] bg-blue-100 hover:bg-blue-200 text-blue-800 py-0.5 px-2 rounded font-bold shadow-sm transition inline-flex items-center gap-1">🏪 Detail Toko</button>
                         </div>
                     </td>
                     <td class="py-2 px-3 border-b border-l font-mono text-gray-500">${row.orin}</td>
