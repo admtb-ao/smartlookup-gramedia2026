@@ -89,7 +89,7 @@
         <!-- TAB 1: OPERASIONAL & LOOKUP (FITUR 1-3) -->
         <!-- ============================================== -->
         <div id="tab-operasional" class="tab-content block">
-            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan</label><p class="text-xs text-emerald-800 mt-1">SOLD mengikuti bulan pilihan. EOH menampilkan snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL">Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV" selected>November 2026</option><option value="DES">Desember 2026</option></select></div>
+            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan</label><p class="text-xs text-emerald-800 mt-1">SOLD mengikuti bulan pilihan. EOH menampilkan snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL">Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV">November 2026</option><option value="DES">Desember 2026</option></select></div>
             <!-- FITUR 1: Pencarian Manual BUKU & Multi-Kategori -->
             <div class="mb-6 p-4 md:p-6 bg-blue-50 rounded-xl border border-blue-200 shadow-sm">
                 <label class="block text-gray-800 font-bold mb-2">📘 Fitur 1: Pencarian Katalog Buku</label>
@@ -541,7 +541,7 @@
         let monthlyStoreRecordsByOrin = {};
         let monthlyStoreRecordsByToko = {};
         let monthlyItemSummaryByMonth = {};
-        let selectedDataMonth = 'NOV';
+        let selectedDataMonth = 'ALL';
         let storeBranchMap = {}; 
         let availableCategories = new Set();
         
@@ -2018,7 +2018,7 @@
             const thead = document.getElementById('table-head');
             const tbody = document.getElementById('table-body');
             
-            const headers = Object.keys(processedData[0]).filter(k => !k.startsWith('__hidden_'));
+            const headers = [...new Set(processedData.flatMap(row => Object.keys(row).filter(k => !k.startsWith('__hidden_'))))];
             const previewMonthly = selectedDataMonth === 'ALL';
             const previewExtraHeaders = previewMonthly ? MONTH_ORDER_2026.map(m => MONTH_LABELS_2026[m.toLowerCase()]+' SOLD').concat(['TOTAL SOLD 2026']) : [];
             if (previewMonthly) headers.push(...previewExtraHeaders.filter(h=>!headers.includes(h)));
@@ -2781,18 +2781,39 @@
 
         function exportToExcel() {
             if (!processedData || processedData.length === 0) return;
-            const all=selectedDataMonth==='ALL';
-            const exportData = processedData.map(row => {
-                let cleanRow = {};
-                for (let key in row) if (!key.startsWith('__hidden_')) {
-                    cleanRow[key] = row[key];
-                    if (key === 'JUDUL ITEM' && !row.hasOwnProperty('PENGARANG')) cleanRow['PENGARANG'] = row['__hidden_pengarang'] || '-';
-                }
-                if(all){const mm=getPreviewMonthMetrics(row);MONTH_ORDER_2026.forEach(m=>{cleanRow[MONTH_LABELS_2026[m.toLowerCase()]+' SOLD']=mm[m].sold;});cleanRow['TOTAL SOLD 2026']=mm.total;}
-                return cleanRow;
+            const all = selectedDataMonth === 'ALL';
+            // Gunakan gabungan seluruh key, bukan hanya key pada baris pertama.
+            // Ini mencegah kolom yang muncul di preview hilang dari file Excel.
+            const headers = [...new Set(processedData.flatMap(row =>
+                Object.keys(row).filter(key => !key.startsWith('__hidden_'))
+            ))];
+            if (all) {
+                MONTH_ORDER_2026.forEach(month => {
+                    const header = MONTH_LABELS_2026[month.toLowerCase()] + ' SOLD';
+                    if (!headers.includes(header)) headers.push(header);
+                });
+                if (!headers.includes('TOTAL SOLD 2026')) headers.push('TOTAL SOLD 2026');
+            }
+            const exportRows = processedData.map(row => {
+                const values = {};
+                headers.forEach(header => {
+                    if (all && header === 'TOTAL SOLD 2026') {
+                        values[header] = getPreviewMonthMetrics(row).total;
+                    } else if (all && MONTH_ORDER_2026.some(month => header === MONTH_LABELS_2026[month.toLowerCase()] + ' SOLD')) {
+                        const month = MONTH_ORDER_2026.find(month => header === MONTH_LABELS_2026[month.toLowerCase()] + ' SOLD');
+                        values[header] = getPreviewMonthMetrics(row)[month].sold;
+                    } else {
+                        values[header] = row[header] !== undefined ? row[header] : '';
+                    }
+                });
+                return values;
             });
-            const sheet = XLSX.utils.json_to_sheet(exportData);sheet['!cols'] = getColWidths(exportData, false);
-            const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, sheet, "Data_Hasil_Lookup");
+            const aoa = [headers, ...exportRows.map(row => headers.map(header => row[header]))];
+            const sheet = XLSX.utils.aoa_to_sheet(aoa);
+            sheet['!cols'] = getColWidths(aoa, true);
+            if (headers.length) sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: headers.length - 1 } }) };
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, sheet, "Data_Hasil_Lookup");
             XLSX.writeFile(workbook, "Data_Lengkap_AutoLookup.xlsx");
         }
         function exportDetailToExcel(){
