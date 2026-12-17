@@ -683,6 +683,101 @@
             });
         }
 
+
+        // Cache histori penjualan yang sudah diindeks agar kunjungan berikutnya tidak perlu
+        // mengunduh dan mem-parsing ulang ratusan ribu baris CSV.
+        const MONTHLY_HISTORY_CACHE_DB = 'smartlookup-gramedia2026-cache';
+        const MONTHLY_HISTORY_CACHE_STORE = 'monthly-history';
+        const MONTHLY_HISTORY_CACHE_KEY = 'indexes-v1';
+        const MONTHLY_HISTORY_CACHE_TTL = 24 * 60 * 60 * 1000;
+
+        function openMonthlyHistoryCacheDb() {
+            return new Promise((resolve, reject) => {
+                if (!('indexedDB' in window)) return reject(new Error('IndexedDB tidak tersedia'));
+                const request = indexedDB.open(MONTHLY_HISTORY_CACHE_DB, 1);
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains(MONTHLY_HISTORY_CACHE_STORE)) db.createObjectStore(MONTHLY_HISTORY_CACHE_STORE, { keyPath: 'key' });
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error || new Error('Gagal membuka IndexedDB'));
+            });
+        }
+
+        async function getMonthlyHistoryCache() {
+            const db = await openMonthlyHistoryCacheDb();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(MONTHLY_HISTORY_CACHE_STORE, 'readonly');
+                const request = tx.objectStore(MONTHLY_HISTORY_CACHE_STORE).get(MONTHLY_HISTORY_CACHE_KEY);
+                request.onsuccess = () => {
+                    const record = request.result;
+                    db.close();
+                    resolve(!record || !record.savedAt || Date.now() - record.savedAt > MONTHLY_HISTORY_CACHE_TTL ? null : record);
+                };
+                request.onerror = () => { db.close(); reject(request.error || new Error('Gagal membaca cache histori')); };
+            });
+        }
+
+        async function saveMonthlyHistoryCache(indexes) {
+            const db = await openMonthlyHistoryCacheDb();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(MONTHLY_HISTORY_CACHE_STORE, 'readwrite');
+                tx.objectStore(MONTHLY_HISTORY_CACHE_STORE).put({
+                    key: MONTHLY_HISTORY_CACHE_KEY, savedAt: Date.now(),
+                    monthlyStoreRecordsByOrin: indexes.monthlyStoreRecordsByOrin,
+                    monthlyStoreRecordsByToko: indexes.monthlyStoreRecordsByToko,
+                    monthlyItemSummaryByMonth: indexes.monthlyItemSummaryByMonth
+                });
+                tx.oncomplete = () => { db.close(); resolve(true); };
+                tx.onerror = () => { db.close(); reject(tx.error || new Error('Gagal menyimpan cache histori')); };
+                tx.onabort = () => { db.close(); reject(tx.error || new Error('Penyimpanan cache histori dibatalkan')); };
+            });
+        }
+
+        function buildMonthlyHistoryIndexes(csvText) {
+            return new Promise((resolve, reject) => {
+                const byOrin = {}, byToko = {}, itemSummary = {};
+                Papa.parse(csvText, {
+                    header: true, skipEmptyLines: true, worker: true,
+                    complete: function(results) {
+                        const aliases={JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
+                        const monthFromValue=value=>{
+                            if(value===null||value===undefined||value==='')return '';
+                            if(value instanceof Date&&!isNaN(value))return MONTH_ORDER_2026[value.getMonth()]||'';
+                            const raw=String(value).trim().replace(/^\uFEFF/,'');
+                            const upper=raw.toUpperCase();
+                            if(aliases[upper])return aliases[upper];
+                            if(/^\d{1,2}$/.test(raw)){const n=Number(raw);return n>=1&&n<=12?MONTH_ORDER_2026[n-1]:'';}
+                            const word=upper.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[\s/-]/)[0];
+                            if(aliases[word])return aliases[word];
+                            const parsed=new Date(raw);
+                            if(!isNaN(parsed)&&parsed.getFullYear()===2026)return MONTH_ORDER_2026[parsed.getMonth()];
+                            const mdy=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+                            if(mdy&&Number(mdy[3])===2026&&Number(mdy[1])>=1&&Number(mdy[1])<=12)return MONTH_ORDER_2026[Number(mdy[1])-1];
+                            return '';
+                        };
+                        results.data.forEach(row=>{
+                            const normalized={};Object.keys(row).forEach(k=>normalized[String(k).replace(/^\uFEFF/,'').trim().toLowerCase()]=row[k]);
+                            const rawId=normalized['item id']??normalized['item_id']??normalized['itemid']??normalized['id orin']??'';
+                            const id=cleanStr(rawId);
+                            const rawStore=normalized['nama toko']??normalized['toko']??'';
+                            const store=cleanStr(rawStore);
+                            const month=monthFromValue(normalized['bulan'])||monthFromValue(normalized['periode']);
+                            if(!id||!store||!month)return;
+                            const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(normalized['judul']??normalized['judul item']??''),sold:parseNum(normalized['sold (po)']??normalized['sold']??0),eoh:parseNum(normalized['eoh']??0),month};
+                            (byOrin[month]??={});(byOrin[month][id]??=[]).push(rec);
+                            (byToko[month]??={});(byToko[month][store]??=[]).push(rec);
+                            (itemSummary[month]??={});(itemSummary[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;
+                            itemSummary[month][id].totalEoh+=rec.eoh;
+                        });
+                        if (results.errors && results.errors.length) console.warn('Peringatan parsing histori:', results.errors.slice(0, 3));
+                        resolve({monthlyStoreRecordsByOrin:byOrin,monthlyStoreRecordsByToko:byToko,monthlyItemSummaryByMonth:itemSummary});
+                    },
+                    error: reject
+                });
+            });
+        }
+
         async function loadData(forceRefresh = false) {
             const statusEl = document.getElementById('db-status');
             statusEl.innerHTML = `Sedang Mengunduh Data... ⏳`; 
@@ -707,13 +802,12 @@
                     csvRoText = localStorage.getItem('cacheCsvRo');
                 } else {
                     const cacheBuster = new Date().getTime();
-                    const [resMain, resStore, resBranch, resSales, resRo, resMonthlyStore] = await Promise.all([ 
+                    const [resMain, resStore, resBranch, resSales, resRo] = await Promise.all([ 
                         fetch(`${csvUrlMain}&t=${cacheBuster}`), 
                         fetch(`${csvUrlStore}&t=${cacheBuster}`), 
                         fetch(`${csvUrlBranch}&t=${cacheBuster}`), 
                         fetch(`${csvUrlSales}&t=${cacheBuster}`),
-                        fetch(`${csvUrlRo}&t=${cacheBuster}`),
-                        fetch(`${csvUrlMonthlyStore}&t=${cacheBuster}`)
+                        fetch(`${csvUrlRo}&t=${cacheBuster}`)
                     ]);
                     
                     csvMainText = await resMain.text(); 
@@ -721,7 +815,6 @@
                     csvBranchText = await resBranch.text();
                     csvSalesText = await resSales.text();
                     csvRoText = await resRo.text();
-                    csvMonthlyStoreText = await resMonthlyStore.text();
                     
                     try {
                         localStorage.setItem('cacheCsvMain', csvMainText);
@@ -731,12 +824,29 @@
                         localStorage.setItem('cacheCsvRo', csvRoText);
                     } catch (err) { console.warn("Cache quota exceeded"); }
                 }
-                if (!csvMonthlyStoreText) {
-                    const monthlyResponse = await fetch(`${csvUrlMonthlyStore}&t=${Date.now()}`);
-                    csvMonthlyStoreText = await monthlyResponse.text();
+                // Gunakan indeks tersimpan jika masih segar. Cache kedaluwarsa otomatis
+                // divalidasi ulang maksimal setiap 24 jam; tombol Refresh memaksa sinkronisasi.
+                let monthlyIndexes = null;
+                if (!forceRefresh) {
+                    try { monthlyIndexes = await getMonthlyHistoryCache(); }
+                    catch (cacheError) { console.warn('Cache histori tidak dapat dibaca, mengambil sumber terbaru.', cacheError); }
                 }
-                if (!csvMonthlyStoreText || csvMonthlyStoreText.toLowerCase().includes('<html')) throw new Error('Database bulanan tidak dapat diakses. Periksa izin akses Google Sheet.');
-                window.__monthlyStoreCsvText = csvMonthlyStoreText;
+                if (monthlyIndexes) {
+                    monthlyStoreRecordsByOrin = monthlyIndexes.monthlyStoreRecordsByOrin || {};
+                    monthlyStoreRecordsByToko = monthlyIndexes.monthlyStoreRecordsByToko || {};
+                    monthlyItemSummaryByMonth = monthlyIndexes.monthlyItemSummaryByMonth || {};
+                } else {
+                    const monthlyResponse = await fetch(`${csvUrlMonthlyStore}&t=${Date.now()}`);
+                    if (!monthlyResponse.ok) throw new Error('Gagal mengunduh database histori bulanan.');
+                    const csvMonthlyStoreText = await monthlyResponse.text();
+                    if (!csvMonthlyStoreText || csvMonthlyStoreText.toLowerCase().includes('<html')) throw new Error('Database bulanan tidak dapat diakses. Periksa izin akses Google Sheet.');
+                    monthlyIndexes = await buildMonthlyHistoryIndexes(csvMonthlyStoreText);
+                    monthlyStoreRecordsByOrin = monthlyIndexes.monthlyStoreRecordsByOrin;
+                    monthlyStoreRecordsByToko = monthlyIndexes.monthlyStoreRecordsByToko;
+                    monthlyItemSummaryByMonth = monthlyIndexes.monthlyItemSummaryByMonth;
+                    try { await saveMonthlyHistoryCache(monthlyIndexes); }
+                    catch (cacheError) { console.warn('Cache histori tidak dapat disimpan; data tetap tersedia untuk sesi ini.', cacheError); }
+                }
 
                 // 1. Parsing Master Buku
                 Papa.parse(csvMainText, {
@@ -861,40 +971,7 @@
                     }
                 });
 
-                // 3B. Parsing data histori per item, toko, dan bulan.
-                await new Promise(resolve => Papa.parse(window.__monthlyStoreCsvText || '', {header:true,skipEmptyLines:true,worker:true,complete:function(results){
-                    const aliases={JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
-                    const monthFromValue=value=>{
-                        if(value===null||value===undefined||value==='')return '';
-                        if(value instanceof Date&&!isNaN(value))return MONTH_ORDER_2026[value.getMonth()]||'';
-                        const raw=String(value).trim().replace(/^\uFEFF/,'');
-                        const upper=raw.toUpperCase();
-                        if(aliases[upper])return aliases[upper];
-                        if(/^\d{1,2}$/.test(raw)){const n=Number(raw);return n>=1&&n<=12?MONTH_ORDER_2026[n-1]:'';}
-                        const word=upper.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[\s/-]/)[0];
-                        if(aliases[word])return aliases[word];
-                        const parsed=new Date(raw);
-                        if(!isNaN(parsed)&&parsed.getFullYear()===2026)return MONTH_ORDER_2026[parsed.getMonth()];
-                        const mdy=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-                        if(mdy&&Number(mdy[3])===2026&&Number(mdy[1])>=1&&Number(mdy[1])<=12)return MONTH_ORDER_2026[Number(mdy[1])-1];
-                        return '';
-                    };
-                    results.data.forEach(row=>{
-                        const normalized={};Object.keys(row).forEach(k=>normalized[String(k).replace(/^\uFEFF/,'').trim().toLowerCase()]=row[k]);
-                        const rawId=normalized['item id']??normalized['item_id']??normalized['itemid']??normalized['id orin']??'';
-                        const id=cleanStr(rawId);
-                        const rawStore=normalized['nama toko']??normalized['toko']??'';
-                        const store=cleanStr(rawStore);
-                        const month=monthFromValue(normalized['bulan'])||monthFromValue(normalized['periode']);
-                        if(!id||!store||!month)return;
-                        const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(normalized['judul']??normalized['judul item']??''),sold:parseNum(normalized['sold (po)']??normalized['sold']??0),eoh:parseNum(normalized['eoh']??0),month};
-                        (monthlyStoreRecordsByOrin[month]??={});(monthlyStoreRecordsByOrin[month][id]??=[]).push(rec);
-                        (monthlyStoreRecordsByToko[month]??={});(monthlyStoreRecordsByToko[month][store]??=[]).push(rec);
-                        (monthlyItemSummaryByMonth[month]??={});(monthlyItemSummaryByMonth[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;
-                        monthlyItemSummaryByMonth[month][id].totalEoh+=rec.eoh;
-                    });
-                    resolve();
-                }}));
+                // 3B. Histori bulanan dimuat dari indeks IndexedDB atau diproses sekali saat cache belum tersedia.
 
                 // 4. Parsing Data Penjualan Histori Bulanan
                 Papa.parse(csvSalesText, {
