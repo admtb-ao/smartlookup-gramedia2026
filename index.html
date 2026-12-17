@@ -80,9 +80,10 @@
 
         <!-- TABS NAVIGATION -->
         <div class="flex border-b border-gray-200 mb-6 overflow-x-auto">
-            <button onclick="switchTab('tab-operasional')" id="btn-tab-operasional" class="tab-btn active px-4 py-3 text-sm md:text-base text-gray-600 font-semibold whitespace-nowrap transition-colors">🛠️ Operasional & Lookup (Fitur 1-3)</button>
+            <button onclick="switchTab('tab-operasional')" id="btn-tab-operasional" class="tab-btn active px-4 py-3 text-sm md:text-base text-gray-600 font-semibold whitespace-nowrap transition-colors">🛠️ Operasional & Lookup (Fitur 1-2)</button>
             <button onclick="switchTab('tab-analytics')" id="btn-tab-analytics" class="tab-btn px-4 py-3 text-sm md:text-base text-gray-600 font-semibold whitespace-nowrap transition-colors">📈 Analitik Penjualan (Fitur 4)</button>
             <button onclick="switchTab('tab-rekap-ro')" id="btn-tab-rekap-ro" class="tab-btn px-4 py-3 text-sm md:text-base text-gray-600 font-semibold whitespace-nowrap transition-colors">📦 Rekap RO Profesional (Fitur 5)</button>
+            <button onclick="switchTab('tab-batch-lookup')" id="btn-tab-batch-lookup" class="tab-btn px-4 py-3 text-sm md:text-base text-gray-600 font-semibold whitespace-nowrap transition-colors">📂 Batch Lookup</button>
         </div>
 
         <!-- ============================================== -->
@@ -145,43 +146,6 @@
                     </div>
                     <button id="search-store-btn" onclick="searchStoreManual()" class="w-full sm:w-auto bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-8 rounded-lg shadow transition opacity-50 cursor-not-allowed" disabled>
                         Cari Toko
-                    </button>
-                </div>
-            </div>
-
-            <!-- FITUR 3: Area Drag & Drop Bulk Upload -->
-            <div class="mb-6 bg-gray-50 p-4 md:p-6 rounded-xl border border-gray-200 shadow-sm">
-                <label class="block text-gray-800 font-bold mb-2">📂 Fitur 3: Upload Excel Mentah (Massal)</label>
-                <p class="text-xs md:text-sm text-gray-600 mb-4">Upload file Excel Anda. Sistem TIDAK AKAN menghapus kolom asli Excel Anda.</p>
-                
-                <div class="mb-4 bg-white border border-gray-300 p-4 rounded-lg shadow-inner">
-                    <label class="block text-gray-800 font-bold mb-2 text-sm md:text-base">⚙️ Pilih Kolom Tambahan yang Ingin Ditarik:</label>
-                    <div class="flex flex-wrap gap-4 text-xs md:text-sm font-semibold text-gray-700">
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-orin" class="w-4 h-4 text-blue-600 rounded"> ID ORIN</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-bsoft" class="w-4 h-4 text-blue-600 rounded" checked> KODE BSOFT</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-judul" class="w-4 h-4 text-blue-600 rounded"> JUDUL ITEM</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-pengarang" class="w-4 h-4 text-blue-600 rounded"> PENGARANG</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-harga" class="w-4 h-4 text-blue-600 rounded" checked> HARGA</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-stokbsoft" class="w-4 h-4 text-blue-600 rounded" checked> STOK BSOFT</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-kategori" class="w-4 h-4 text-blue-600 rounded" checked> KATEGORI</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-sold" class="w-4 h-4 text-blue-600 rounded" checked> SOLD</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-eoh" class="w-4 h-4 text-blue-600 rounded" checked> EOH TERKINI</label>
-                    </div>
-                </div>
-
-                <div id="drop-zone" class="border-2 border-dashed border-gray-300 rounded-lg p-6 md:p-8 text-center bg-white hover:bg-gray-50 transition cursor-pointer relative">
-                    <div class="text-gray-500 pointer-events-none">
-                        <span class="text-3xl md:text-4xl block mb-2">📥</span>
-                        <p class="text-base md:text-lg font-semibold">Drag & Drop file Excel Anda ke sini</p>
-                        <p class="text-xs md:text-sm mt-1">atau klik untuk memilih file (.xlsx, .xls)</p>
-                    </div>
-                    <input type="file" id="file-upload" accept=".xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" disabled>
-                </div>
-                
-                <div id="file-ready-container" class="hidden mt-4 bg-blue-50 p-4 border border-blue-200 rounded-lg shadow-sm text-center">
-                    <p id="file-name-display" class="text-sm md:text-base font-semibold text-gray-700 mb-3"></p>
-                    <button id="process-btn-ui" onclick="triggerProcessExcel()" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow transition">
-                        🚀 Proses Data Sekarang
                     </button>
                 </div>
             </div>
@@ -384,6 +348,51 @@
                         <button onclick="changeRoPage(1)" id="ro-btn-next" class="px-4 py-2 border rounded bg-white hover:bg-gray-100 disabled:opacity-50">Selanjutnya</button>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: BATCH LOOKUP -->
+        <div id="tab-batch-lookup" class="tab-content hidden">
+            <div class="mb-6 bg-indigo-50 border border-indigo-200 rounded-xl p-5 md:p-6">
+                <h2 class="text-lg md:text-xl font-bold text-gray-800 mb-1">📂 Batch Lookup</h2>
+                <p class="text-sm text-gray-600 mb-5">Upload satu file Excel berisi banyak item, lalu sistem akan mencocokkan data dengan database Gramedia dan menambahkan kolom sesuai pilihan Anda.</p>
+                <!-- BATCH LOOKUP -->
+            <div class="mb-6 bg-gray-50 p-4 md:p-6 rounded-xl border border-gray-200 shadow-sm">
+                <label class="block text-gray-800 font-bold mb-2">📂 Batch Lookup</label>
+                <p class="text-xs md:text-sm text-gray-600 mb-4">Tarik data katalog secara massal dari file Excel. Semua kolom asli file Anda tetap dipertahankan.</p>
+                
+                <div class="mb-4 bg-white border border-gray-300 p-4 rounded-lg shadow-inner">
+                    <label class="block text-gray-800 font-bold mb-2 text-sm md:text-base">⚙️ Pilih Kolom Tambahan yang Ingin Ditarik:</label>
+                    <div class="flex flex-wrap gap-4 text-xs md:text-sm font-semibold text-gray-700">
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-orin" class="w-4 h-4 text-blue-600 rounded"> ID ORIN</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-bsoft" class="w-4 h-4 text-blue-600 rounded" checked> KODE BSOFT</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-judul" class="w-4 h-4 text-blue-600 rounded"> JUDUL ITEM</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-pengarang" class="w-4 h-4 text-blue-600 rounded"> PENGARANG</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-harga" class="w-4 h-4 text-blue-600 rounded" checked> HARGA</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-stokbsoft" class="w-4 h-4 text-blue-600 rounded" checked> STOK BSOFT</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-kategori" class="w-4 h-4 text-blue-600 rounded" checked> KATEGORI</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-sold" class="w-4 h-4 text-blue-600 rounded" checked> SOLD</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-blue-600"><input type="checkbox" id="chk-eoh" class="w-4 h-4 text-blue-600 rounded" checked> EOH TERKINI</label>
+                    </div>
+                </div>
+
+                <div id="drop-zone" class="border-2 border-dashed border-gray-300 rounded-lg p-6 md:p-8 text-center bg-white hover:bg-gray-50 transition cursor-pointer relative">
+                    <div class="text-gray-500 pointer-events-none">
+                        <span class="text-3xl md:text-4xl block mb-2">📥</span>
+                        <p class="text-base md:text-lg font-semibold">Drag & Drop file Excel untuk Batch Lookup</p>
+                        <p class="text-xs md:text-sm mt-1">atau klik untuk memilih file (.xlsx, .xls)</p>
+                    </div>
+                    <input type="file" id="file-upload" accept=".xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" disabled>
+                </div>
+                
+                <div id="file-ready-container" class="hidden mt-4 bg-blue-50 p-4 border border-blue-200 rounded-lg shadow-sm text-center">
+                    <p id="file-name-display" class="text-sm md:text-base font-semibold text-gray-700 mb-3"></p>
+                    <button id="process-btn-ui" onclick="triggerProcessExcel()" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow transition">
+                        🚀 Mulai Batch Lookup
+                    </button>
+                </div>
+            </div>
+                <div class="mt-4 text-xs text-gray-500">Hasil proses akan ditampilkan pada halaman Operasional & Lookup agar preview dan pilihan export tetap menggunakan tampilan yang sama.</div>
             </div>
         </div>
 
@@ -1920,6 +1929,8 @@
 
                 resetFilterAndPage();
                 renderPreview();
+                switchTab('tab-operasional');
+                document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
                 document.getElementById('export-btn').classList.remove('hidden');
                 document.getElementById('export-multi-btn').classList.remove('hidden');
                 document.getElementById('file-ready-container').classList.add('hidden');
