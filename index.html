@@ -2865,10 +2865,32 @@
             XLSX.writeFile(workbook, "Data_Lengkap_AutoLookup.xlsx");
         }
         function exportDetailToExcel(){
-            const all=selectedDataMonth==='ALL';if(!currentValidStores.length)return alert('Tidak ada data untuk di-export.');
-            const aoa=[['LAPORAN DATA BUKU GRAMEDIA'],['Periode:',document.getElementById('data-month-select').selectedOptions[0].text],['ID ORIN:',document.getElementById('mdl-id').innerText],['Judul:',document.getElementById('mdl-judul').innerText],['TOTAL SOLD:',document.getElementById('mdl-totalsold').innerText],['TOTAL EOH TERKINI:',document.getElementById('mdl-totaleoh-current').innerText],[],['Nama Toko','Cabang Referensi',...(all?MONTH_ORDER_2026.map(m=>`${MONTH_LABELS_2026[m.toLowerCase()]} SOLD`):['SOLD (BULAN DIPILIH)']), 'TOTAL SOLD 2026','EOH TERKINI']];
+            const all=selectedDataMonth==='ALL';
+            if(!currentValidStores.length)return alert('Tidak ada data untuk di-export.');
+            const getHeaderValue = id => document.getElementById(id)?.innerText?.trim() || '-';
+            const aoa=[
+                ['LAPORAN DATA BUKU GRAMEDIA'],
+                ['Periode:',document.getElementById('data-month-select')?.selectedOptions?.[0]?.text || selectedDataMonth],
+                ['ID ORIN:',getHeaderValue('mdl-id')],
+                ['KODE BSOFT:',getHeaderValue('mdl-kode')],
+                ['RACK:',getHeaderValue('mdl-rack')],
+                ['JUDUL ITEM:',getHeaderValue('mdl-judul')],
+                ['PENGARANG:',getHeaderValue('mdl-pengarang')],
+                ['HARGA:',getHeaderValue('mdl-harga')],
+                ['STOK BSOFT:',getHeaderValue('mdl-stokbsoft')],
+                ['KATEGORI:',getHeaderValue('mdl-kategori')],
+                ['DEPARTEMENT:',getHeaderValue('mdl-departement')],
+                ['TOTAL SOLD:',getHeaderValue('mdl-totalsold')],
+                ['TOTAL EOH TERKINI:',getHeaderValue('mdl-totaleoh-current')],
+                [],
+                ['Nama Toko','Cabang Referensi',...(all?MONTH_ORDER_2026.map(m=>`${MONTH_LABELS_2026[m.toLowerCase()]} SOLD`):['SOLD (BULAN DIPILIH)']),'TOTAL SOLD 2026','EOH TERKINI']
+            ];
             currentValidStores.forEach(x=>aoa.push([x.namaToko,x.cabangRef,...(all?MONTH_ORDER_2026.map(m=>x.monthly[m].sold):[x.valSold]),x.valSold,x.valEohCurrent]));
-            const sh=XLSX.utils.aoa_to_sheet(aoa);sh['!cols']=getColWidths(aoa,true);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,'Data_Buku_Per_Toko');XLSX.writeFile(wb,currentDetailFileName+'.xlsx');
+            const sh=XLSX.utils.aoa_to_sheet(aoa);
+            sh['!cols']=getColWidths(aoa,true);
+            const wb=XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb,sh,'Data_Buku_Per_Toko');
+            XLSX.writeFile(wb,currentDetailFileName+'.xlsx');
         }
         function exportDetailToPDF() {
             const tbody = document.getElementById('detailBody'); const rows = tbody.querySelectorAll('tr');
