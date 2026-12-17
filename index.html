@@ -695,7 +695,7 @@
             try {
                 database = []; dataStore = []; dbMapByOrin = {}; dbMapByBsoft = {}; dbMapByTitlePrice = {};
                 storeSummaryMap = {}; storeRecordsByOrin = {}; storeRecordsByToko = {}; storeBranchMap = {}; monthlySalesMap = {};
-                if (forceRefresh) { monthlyHistoryLoaded = false; monthlyHistoryPromise = null; window.__monthlyStoreCsvText = null; try { localStorage.removeItem('cacheCsvMonthlyStore'); } catch (_) {} }
+                if (forceRefresh) { monthlyHistoryLoaded = false; monthlyHistoryPromise = null; window.__monthlyStoreCsvText = null; await deleteMonthlyHistoryCache(); }
                 monthlyStoreRecordsByOrin = {}; monthlyStoreRecordsByToko = {}; monthlyItemSummaryByMonth = {};
                 rawDataRo = []; filteredRoData = [];
                 availableCategories.clear();
@@ -942,6 +942,52 @@
             }
         }
 
+        function openMonthlyHistoryCacheDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('IndexedDB tidak didukung browser ini.'));
+                const request = indexedDB.open('smartlookup-gramedia-cache', 1);
+                request.onupgradeneeded = () => {
+                    if (!request.result.objectStoreNames.contains('datasets')) request.result.createObjectStore('datasets');
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error || new Error('Gagal membuka cache histori.'));
+            });
+        }
+
+        async function getMonthlyHistoryCache() {
+            const db = await openMonthlyHistoryCacheDb();
+            return new Promise((resolve, reject) => {
+                const request = db.transaction('datasets', 'readonly').objectStore('datasets').get('monthly-store');
+                request.onsuccess = () => { const value = request.result; db.close(); resolve(value || null); };
+                request.onerror = () => { db.close(); reject(request.error); };
+            });
+        }
+
+        async function saveMonthlyHistoryCache(csvText) {
+            const db = await openMonthlyHistoryCacheDb();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('datasets', 'readwrite');
+                tx.objectStore('datasets').put({ csvText, savedAt: Date.now() }, 'monthly-store');
+                tx.oncomplete = () => { db.close(); resolve(true); };
+                tx.onerror = () => { db.close(); reject(tx.error); };
+                tx.onabort = () => { db.close(); reject(tx.error || new Error('Cache histori dibatalkan.')); };
+            });
+        }
+
+        async function deleteMonthlyHistoryCache() {
+            try {
+                const db = await openMonthlyHistoryCacheDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('datasets', 'readwrite');
+                    tx.objectStore('datasets').delete('monthly-store');
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                    tx.onabort = () => reject(tx.error || new Error('Penghapusan cache gagal.'));
+                });
+                db.close();
+            } catch (error) { console.warn('Cache histori tidak dapat dibersihkan:', error); }
+        }
+
         async function ensureMonthlyHistoryLoaded() {
             if (monthlyHistoryLoaded) return true;
             if (monthlyHistoryPromise) return monthlyHistoryPromise;
@@ -950,14 +996,17 @@
                 try {
                     let csvText = window.__monthlyStoreCsvText;
                     if (!csvText) {
-                        try { csvText = localStorage.getItem('cacheCsvMonthlyStore'); } catch (_) {}
-                        if (!csvText) {
-                            const response = await fetch(csvUrlMonthlyStore + '&t=' + Date.now());
-                            if (!response.ok) throw new Error('HTTP ' + response.status);
-                            csvText = await response.text();
-                            if (!csvText || csvText.toLowerCase().includes('<html')) throw new Error('Respons histori bukan CSV yang valid.');
-                            try { localStorage.setItem('cacheCsvMonthlyStore', csvText); } catch (cacheError) { console.warn('Cache histori tidak tersedia:', cacheError); }
-                        }
+                        try {
+                            const cached = await getMonthlyHistoryCache();
+                            if (cached && cached.csvText && Date.now() - cached.savedAt < 30 * 60 * 1000) csvText = cached.csvText;
+                        } catch (cacheError) { console.warn('Cache histori tidak tersedia:', cacheError); }
+                    }
+                    if (!csvText) {
+                        const response = await fetch(csvUrlMonthlyStore + '&t=' + Date.now());
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        csvText = await response.text();
+                        if (!csvText || csvText.toLowerCase().includes('<html')) throw new Error('Respons histori bukan CSV yang valid.');
+                        try { await saveMonthlyHistoryCache(csvText); } catch (cacheError) { console.warn('Histori berhasil diunduh tetapi tidak tersimpan di cache:', cacheError); }
                     }
                     if (!csvText || csvText.toLowerCase().includes('<html')) throw new Error('Database histori bulanan tidak dapat diakses.');
                     window.__monthlyStoreCsvText = csvText;
