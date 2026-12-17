@@ -1649,8 +1649,7 @@
         });
 
 
-        async function searchManual() {
-            if (!(await ensureMonthlyHistoryLoaded())) return;
+        function searchManual() {
             if (database.length === 0) return alert("Database belum siap.");
             const rawVal = document.getElementById('manual-search-input').value;
             const searchTerms = rawVal.toLowerCase().split(',').map(s => s.trim()).filter(s => s);
@@ -1704,10 +1703,22 @@
                 document.getElementById('export-multi-btn').classList.add('hidden');
                 alert("Buku atau kategori tidak ditemukan.");
             }
+            if (!monthlyHistoryLoaded) {
+                const requestedQuery = rawVal;
+                const requestedDepartment = selectedDepartment;
+                const statusEl = document.getElementById('db-status');
+                if (statusEl) statusEl.innerHTML = 'Hasil pencarian tampil · memuat histori SOLD di latar belakang…';
+                ensureMonthlyHistoryLoaded().then(loaded => {
+                    if (!loaded) return;
+                    if (document.getElementById('manual-search-input').value === requestedQuery &&
+                        cleanStr(document.getElementById('department-filter-select')?.value || '') === requestedDepartment) {
+                        refreshProcessedMonthlyFields();
+                    }
+                });
+            }
         }
 
-        async function searchStoreManual() {
-            if (!(await ensureMonthlyHistoryLoaded())) return;
+        function searchStoreManual() {
             if (Object.keys(storeRecordsByToko).length === 0 && Object.keys(monthlyStoreRecordsByToko[selectedDataMonth] || {}).length === 0) return alert("Database Toko belum siap atau kosong.");
             const rawVal = document.getElementById('store-search-input').value;
 
@@ -1739,6 +1750,14 @@
                 document.getElementById('export-btn').classList.add('hidden');
                 document.getElementById('export-multi-btn').classList.add('hidden');
                 alert("Toko tidak ditemukan.");
+            }
+            if (!monthlyHistoryLoaded) {
+                const requestedQuery = rawVal;
+                const statusEl = document.getElementById('db-status');
+                if (statusEl) statusEl.innerHTML = 'Hasil pencarian tampil · memuat histori toko di latar belakang…';
+                ensureMonthlyHistoryLoaded().then(loaded => {
+                    if (loaded && document.getElementById('store-search-input').value === requestedQuery) searchStoreManual();
+                });
             }
         }
 
