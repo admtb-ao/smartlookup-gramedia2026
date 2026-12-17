@@ -38,8 +38,8 @@
         .period-filter-panel { display:flex; flex-direction:column; justify-content:center; }
         .catalog-search-panel { display:flex; flex-direction:column; justify-content:center; }
         .catalog-search-panel > .bg-white { display:none; }
-        .operational-filter-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:stretch; margin:0 0 14px; }
-        .category-column { grid-column:1 / -1; }
+        .operational-filter-grid { display:grid; grid-template-columns:minmax(0,.78fr) minmax(0,1.11fr) minmax(0,1.11fr); gap:12px; align-items:stretch; margin:0 0 14px; }
+        .category-column, .department-column, .store-column { grid-column:auto; }
         #category-checkbox-container { grid-template-columns:repeat(4,minmax(0,1fr)); max-height:10rem; }
         .operational-filter-column { min-width:0; padding:14px; border:1px solid #e9e6df; border-radius:12px; background:#fff; }
         .operational-filter-column .category-filter-panel, .operational-filter-column .department-filter-panel { height:100%; margin:0 !important; padding:0 !important; border:0 !important; background:#fff !important; box-shadow:none !important; }
@@ -50,13 +50,10 @@
         .operational-filter-column button { border-radius:7px !important; }
         @media (max-width: 900px) {
             .operational-top-grid { grid-template-columns:1fr; }
-            .operational-filter-grid { grid-template-columns:1fr 1fr; }
-            .category-column { grid-column:1 / -1; }
-            .store-column { grid-column:1 / -1; }
+            .operational-filter-grid { grid-template-columns:minmax(0,.78fr) minmax(0,1.11fr) minmax(0,1.11fr); }
         }
         @media (max-width: 600px) {
             .operational-filter-grid { grid-template-columns:1fr; }
-            .store-column { grid-column:auto; }
         }
 
         /* SMARTLOOKUP 2026 — visual redesign, existing feature markup and IDs retained */
