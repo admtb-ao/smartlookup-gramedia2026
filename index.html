@@ -32,6 +32,30 @@
         .sugg-active-emerald { background-color: #d1fae5 !important; color: #065f46 !important; font-weight: bold !important; }
         .sugg-active-orange { background-color: #ffedd5 !important; color: #9a3412 !important; font-weight: bold !important; }
 
+
+        .operational-top-grid { display:grid; grid-template-columns:minmax(250px, .78fr) minmax(0, 2.22fr); gap:14px; align-items:stretch; margin:14px 0; }
+        .operational-top-grid > .period-filter-panel, .operational-top-grid > .catalog-search-panel { margin:0 !important; min-width:0; }
+        .period-filter-panel { display:flex; flex-direction:column; justify-content:center; }
+        .catalog-search-panel { display:flex; flex-direction:column; justify-content:center; }
+        .catalog-search-panel > .bg-white { display:none; }
+        .operational-filter-grid { display:grid; grid-template-columns:1.02fr .82fr 1.45fr; gap:12px; align-items:stretch; margin:0 0 14px; }
+        .operational-filter-column { min-width:0; padding:14px; border:1px solid #e9e6df; border-radius:12px; background:#fff; }
+        .operational-filter-column .category-filter-panel, .operational-filter-column .department-filter-panel { height:100%; margin:0 !important; padding:0 !important; border:0 !important; background:#fff !important; box-shadow:none !important; }
+        .operational-filter-column .store-filter-panel { height:100%; margin:0 !important; padding:0 !important; border:0 !important; background:#fff !important; box-shadow:none !important; }
+        .operational-filter-column .store-filter-panel > p { color:#58677f !important; }
+        .operational-filter-column .category-filter-panel > div:first-child { margin-bottom:9px; }
+        .operational-filter-column .department-filter-panel > label { margin-bottom:12px !important; }
+        .operational-filter-column button { border-radius:7px !important; }
+        @media (max-width: 900px) {
+            .operational-top-grid { grid-template-columns:1fr; }
+            .operational-filter-grid { grid-template-columns:1fr 1fr; }
+            .store-column { grid-column:1 / -1; }
+        }
+        @media (max-width: 600px) {
+            .operational-filter-grid { grid-template-columns:1fr; }
+            .store-column { grid-column:auto; }
+        }
+
         /* SMARTLOOKUP 2026 — visual redesign, existing feature markup and IDs retained */
         :root { color-scheme: light; --ink:#10284d; --muted:#68758b; --line:#e8e6e1; --navy:#092f63; --gold:#b58b55; --paper:#fffefa; }
         body { background:#f7f6f2 !important; color:var(--ink); font-family:Inter, ui-sans-serif, system-ui, sans-serif !important; padding:0 !important; }
@@ -3084,5 +3108,56 @@
         });
         // ----------------------------------------
     </script>
+
+    <script>
+    // Tata ulang panel Operasional mengikuti komposisi desain referensi.
+    // Node dan ID asli dipindahkan apa adanya agar fungsi pencarian tetap terhubung.
+    document.addEventListener('DOMContentLoaded', () => {
+        const tab = document.getElementById('tab-operasional');
+        if (!tab || document.getElementById('operational-top-grid')) return;
+        const period = tab.querySelector(':scope > .mb-5');
+        const catalog = tab.querySelector(':scope > .mb-6.bg-blue-50');
+        const store = tab.querySelector(':scope > .mb-6.bg-purple-50');
+        if (!period || !catalog || !store) return;
+
+        const category = catalog.querySelector('.bg-white.border.border-blue-200');
+        const department = category?.querySelector('.mt-4.pt-4.border-t.border-blue-100');
+        if (!category || !department) return;
+
+        const top = document.createElement('div');
+        top.id = 'operational-top-grid';
+        top.className = 'operational-top-grid';
+        const filters = document.createElement('div');
+        filters.id = 'operational-filter-grid';
+        filters.className = 'operational-filter-grid';
+        const departmentColumn = document.createElement('section');
+        departmentColumn.className = 'operational-filter-column department-column';
+        const categoryColumn = document.createElement('section');
+        categoryColumn.className = 'operational-filter-column category-column';
+        const storeColumn = document.createElement('section');
+        storeColumn.className = 'operational-filter-column store-column';
+
+        catalog.classList.add('catalog-search-panel');
+        catalog.classList.remove('mb-6');
+        category.classList.add('category-filter-panel');
+        category.classList.remove('mt-4');
+        department.classList.add('department-filter-panel');
+        department.classList.remove('mt-4','pt-4','border-t','border-blue-100');
+        departmentColumn.appendChild(department);
+        categoryColumn.appendChild(category);
+        store.classList.add('store-filter-panel');
+        store.classList.remove('mb-6');
+        categoryColumn.appendChild(category);
+        storeColumn.appendChild(store);
+
+        period.classList.add('period-filter-panel');
+        period.classList.remove('mb-5');
+        top.append(period, catalog);
+        filters.append(categoryColumn, departmentColumn, storeColumn);
+        tab.insertBefore(top, tab.firstChild);
+        tab.insertBefore(filters, top.nextSibling);
+    });
+    </script>
+
 </body>
 </html>
