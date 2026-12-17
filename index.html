@@ -1010,7 +1010,8 @@
                     }
                     if (!csvText || csvText.toLowerCase().includes('<html')) throw new Error('Database histori bulanan tidak dapat diakses.');
                     window.__monthlyStoreCsvText = csvText;
-                    await parseMonthlyHistoryCsv(csvText);
+                    const parsedHistoryRows = await parseMonthlyHistoryCsv(csvText);
+                    if (!parsedHistoryRows) throw new Error('Histori bulanan kosong atau tidak dapat dibaca.');
                     monthlyHistoryLoaded = true;
                     statusEl.innerHTML = '✅ Database siap · Histori penjualan sudah dimuat';
                     document.getElementById('summary-histori').innerText = Object.values(monthlyItemSummaryByMonth).reduce((n, month) => n + Object.keys(month).length, 0).toLocaleString('id-ID');
@@ -1027,39 +1028,85 @@
 
         async function parseMonthlyHistoryCsv(csvText) {
             monthlyStoreRecordsByOrin = {}; monthlyStoreRecordsByToko = {}; monthlyItemSummaryByMonth = {};
-            await new Promise(resolve => Papa.parse(csvText || '', {header:true,skipEmptyLines:true,worker:true,complete:function(results){
-                    const aliases={JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
-                    const monthFromValue=value=>{
-                        if(value===null||value===undefined||value==='')return '';
-                        if(value instanceof Date&&!isNaN(value))return MONTH_ORDER_2026[value.getMonth()]||'';
-                        const raw=String(value).trim().replace(/^\uFEFF/,'');
-                        const upper=raw.toUpperCase();
-                        if(aliases[upper])return aliases[upper];
-                        if(/^\d{1,2}$/.test(raw)){const n=Number(raw);return n>=1&&n<=12?MONTH_ORDER_2026[n-1]:'';}
-                        const word=upper.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[\s/-]/)[0];
-                        if(aliases[word])return aliases[word];
-                        const parsed=new Date(raw);
-                        if(!isNaN(parsed)&&parsed.getFullYear()===2026)return MONTH_ORDER_2026[parsed.getMonth()];
-                        const mdy=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-                        if(mdy&&Number(mdy[3])===2026&&Number(mdy[1])>=1&&Number(mdy[1])<=12)return MONTH_ORDER_2026[Number(mdy[1])-1];
-                        return '';
-                    };
-                    results.data.forEach(row=>{
-                        const normalized={};Object.keys(row).forEach(k=>normalized[String(k).replace(/^\uFEFF/,'').trim().toLowerCase()]=row[k]);
-                        const rawId=normalized['item id']??normalized['item_id']??normalized['itemid']??normalized['id orin']??'';
-                        const id=cleanStr(rawId);
-                        const rawStore=normalized['nama toko']??normalized['toko']??'';
-                        const store=cleanStr(rawStore);
-                        const month=monthFromValue(normalized['bulan'])||monthFromValue(normalized['periode']);
-                        if(!id||!store||!month)return;
-                        const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(normalized['judul']??normalized['judul item']??''),sold:parseNum(normalized['sold (po)']??normalized['sold']??0),eoh:parseNum(normalized['eoh']??0),month};
-                        (monthlyStoreRecordsByOrin[month]??={});(monthlyStoreRecordsByOrin[month][id]??=[]).push(rec);
-                        (monthlyStoreRecordsByToko[month]??={});(monthlyStoreRecordsByToko[month][store]??=[]).push(rec);
-                        (monthlyItemSummaryByMonth[month]??={});(monthlyItemSummaryByMonth[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;
-                        monthlyItemSummaryByMonth[month][id].totalEoh+=rec.eoh;
-                    });
-                    resolve();
-                }}));
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                let fallbackTimer = null;
+                const aliases = {JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
+                const monthFromValue = value => {
+                    if (value === null || value === undefined || value === '') return '';
+                    if (value instanceof Date && !isNaN(value)) return MONTH_ORDER_2026[value.getMonth()] || '';
+                    const raw = String(value).trim().replace(/^\\uFEFF/, '');
+                    const upper = raw.toUpperCase();
+                    if (aliases[upper]) return aliases[upper];
+                    if (/^\\d{1,2}$/.test(raw)) { const n = Number(raw); return n >= 1 && n <= 12 ? MONTH_ORDER_2026[n - 1] : ''; }
+                    const word = upper.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').split(/[\\s/-]/)[0];
+                    if (aliases[word]) return aliases[word];
+                    const parsed = new Date(raw);
+                    if (!isNaN(parsed) && parsed.getFullYear() === 2026) return MONTH_ORDER_2026[parsed.getMonth()] || '';
+                    const ymd = raw.match(/^(\\d{4})[-/](\\d{1,2})/);
+                    if (ymd && Number(ymd[1]) === 2026 && Number(ymd[2]) >= 1 && Number(ymd[2]) <= 12) return MONTH_ORDER_2026[Number(ymd[2]) - 1];
+                    const dmy = raw.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+                    if (dmy && Number(dmy[3]) === 2026 && Number(dmy[2]) >= 1 && Number(dmy[2]) <= 12) return MONTH_ORDER_2026[Number(dmy[2]) - 1];
+                    return '';
+                };
+                const finish = results => {
+                    if (settled) return;
+                    settled = true;
+                    if (fallbackTimer) clearTimeout(fallbackTimer);
+                    try {
+                        if (!results || !Array.isArray(results.data)) throw new Error('Hasil parsing histori tidak valid.');
+                        let accepted = 0;
+                        const findValue = (row, names) => {
+                            for (const name of names) if (row[name] !== undefined && row[name] !== '') return row[name];
+                            return '';
+                        };
+                        results.data.forEach(row => {
+                            const normalized = {};
+                            Object.keys(row).forEach(k => normalized[String(k).replace(/^\\uFEFF/, '').trim().toLowerCase()] = row[k]);
+                            const rawId = findValue(normalized, ['item id','item_id','itemid','id orin','orin','id item']);
+                            const id = cleanStr(rawId);
+                            const rawStore = findValue(normalized, ['nama toko','toko','store','nama store','cabang']);
+                            const store = cleanStr(rawStore);
+                            const month = monthFromValue(findValue(normalized, ['bulan','periode','month']));
+                            if (!id || !store || !month) return;
+                            const rec = {
+                                rawOrin: String(rawId).trim(), orin: id,
+                                rawToko: String(rawStore).trim(), namaToko: store,
+                                judulItem: String(findValue(normalized, ['judul','judul item','nama item','title']) || ''),
+                                sold: parseNum(findValue(normalized, ['sold (po)','sold','qty sold','terjual']) || 0),
+                                eoh: parseNum(findValue(normalized, ['eoh','stock akhir','stok akhir']) || 0),
+                                month
+                            };
+                            (monthlyStoreRecordsByOrin[month] ??= {});
+                            (monthlyStoreRecordsByOrin[month][id] ??= []).push(rec);
+                            (monthlyStoreRecordsByToko[month] ??= {});
+                            (monthlyStoreRecordsByToko[month][store] ??= []).push(rec);
+                            (monthlyItemSummaryByMonth[month] ??= {});
+                            (monthlyItemSummaryByMonth[month][id] ??= {totalSold:0,totalEoh:0}).totalSold += rec.sold;
+                            monthlyItemSummaryByMonth[month][id].totalEoh += rec.eoh;
+                            accepted++;
+                        });
+                        if (!accepted) {
+                            const headers = results.meta && results.meta.fields ? results.meta.fields.join(', ') : 'header tidak terbaca';
+                            throw new Error('Histori berhasil diunduh tetapi tidak ada baris yang cocok. Header terbaca: ' + headers);
+                        }
+                        resolve(accepted);
+                    } catch (error) {
+                        monthlyStoreRecordsByOrin = {}; monthlyStoreRecordsByToko = {}; monthlyItemSummaryByMonth = {};
+                        reject(error);
+                    }
+                };
+                const fallback = () => {
+                    if (settled) return;
+                    try {
+                        Papa.parse(csvText || '', {header:true, skipEmptyLines:true, worker:false, complete:finish, error:error => { if (!settled) { settled = true; reject(error); } }});
+                    } catch (error) { if (!settled) { settled = true; reject(error); } }
+                };
+                try {
+                    Papa.parse(csvText || '', {header:true, skipEmptyLines:true, worker:true, complete:finish, error:fallback});
+                    fallbackTimer = setTimeout(fallback, 20000);
+                } catch (error) { fallback(); }
+            });
         }
         // ==========================================
         // FUNGSI TAB 3: REKAP RO 2026 PRO
