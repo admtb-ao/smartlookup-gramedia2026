@@ -31,11 +31,72 @@
         .sugg-active-purple { background-color: #f3e8ff !important; color: #6b21a8 !important; font-weight: bold !important; }
         .sugg-active-emerald { background-color: #d1fae5 !important; color: #065f46 !important; font-weight: bold !important; }
         .sugg-active-orange { background-color: #ffedd5 !important; color: #9a3412 !important; font-weight: bold !important; }
+
+        /* SMARTLOOKUP 2026 — visual redesign, existing feature markup and IDs retained */
+        :root { color-scheme: light; --ink:#10284d; --muted:#68758b; --line:#e8e6e1; --navy:#092f63; --gold:#b58b55; --paper:#fffefa; }
+        body { background:#f7f6f2 !important; color:var(--ink); font-family:Inter, ui-sans-serif, system-ui, sans-serif !important; padding:0 !important; }
+        .app-shell { width:100%; max-width:1560px !important; min-height:100vh; padding:0 38px 42px !important; border:1px solid #eeece7; border-radius:0 !important; box-shadow:none !important; background:#fff !important; }
+        .brandbar { min-height:68px; margin:0 -38px 22px; padding:12px 38px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #e9e5dc; background:#fff; }
+        .brandmark { display:flex; align-items:center; gap:10px; color:var(--navy); letter-spacing:.11em; }
+        .brand-icon { width:34px; height:34px; display:grid; place-items:center; border:1px solid #d9c7a8; border-radius:9px; font-size:23px; color:var(--gold); }
+        .brandmark strong { display:block; font-size:18px; line-height:1.1; font-weight:800; }
+        .brandmark small { display:block; margin-top:3px; color:var(--gold); font-size:10px; font-weight:700; letter-spacing:.2em; }
+        .brand-note { color:#9b8a70; font-size:10px; font-weight:700; letter-spacing:.18em; }
+        .app-shell > h1 { margin:0 0 3px !important; color:#172337 !important; font-size:27px !important; letter-spacing:-.035em; font-weight:750 !important; }
+        .app-shell > p { margin-bottom:18px !important; color:#66748a !important; font-size:13px !important; }
+        .app-shell > div.mb-6.bg-white.border { border:1px solid var(--line) !important; border-radius:14px !important; box-shadow:0 3px 14px rgba(25,39,60,.035) !important; }
+        #db-status { background:#eef8f2 !important; color:#26744f !important; border:1px solid #d7ecdf; }
+        #refresh-btn { border-color:#d9e1ec !important; color:var(--navy) !important; border-radius:8px !important; box-shadow:none !important; }
+        #refresh-btn:hover { background:#f2f6fb !important; }
+        .app-shell .grid.grid-cols-2.md\\:grid-cols-5 { gap:12px !important; padding:12px 16px 16px !important; }
+        .app-shell .grid.grid-cols-2.md\\:grid-cols-5 > div { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:72px; padding:13px 16px !important; text-align:left !important; background:#fff !important; border:1px solid #ece9e3 !important; border-radius:12px !important; }
+        .app-shell .grid.grid-cols-2.md\\:grid-cols-5 > div > div:first-child { color:#65728a !important; font-size:10px !important; letter-spacing:.08em; }
+        .app-shell .grid.grid-cols-2.md\\:grid-cols-5 > div > div:last-child { color:var(--navy) !important; font-size:21px !important; }
+        .app-shell > .flex.border-b { display:flex; gap:0; padding:0 4px; margin:14px 0 12px !important; border:1px solid #e9e5de !important; border-radius:10px; overflow-x:auto; background:#fff; }
+        .tab-btn { flex:1 0 auto; border:0 !important; border-bottom:2px solid transparent !important; border-radius:0 !important; padding:13px 20px !important; color:#58657a !important; background:transparent !important; font-size:12px !important; }
+        .tab-btn.active { color:var(--navy) !important; border-bottom-color:var(--navy) !important; background:#fff !important; font-weight:800 !important; }
+        .tab-btn.active-ro { color:#9b6c32 !important; border-bottom-color:#b58b55 !important; background:#fff !important; }
+        #tab-operasional > .mb-5 { background:#fff !important; border:1px solid var(--line) !important; border-radius:12px !important; padding:13px 16px !important; }
+        #tab-operasional > .mb-5 label { color:var(--navy) !important; }
+        #tab-operasional > .mb-6.bg-blue-50, #tab-operasional > .mb-6.bg-purple-50 { background:#fff !important; border:1px solid var(--line) !important; border-radius:13px !important; box-shadow:0 3px 14px rgba(25,39,60,.035) !important; }
+        #tab-operasional > .mb-6.bg-blue-50 { border-top:3px solid #c4a36e !important; }
+        #tab-operasional > .mb-6.bg-purple-50 { border-top:3px solid #9aabc3 !important; }
+        #manual-search-input, #store-picker-toggle, #department-filter-select, #analytics-search-input, #ro-search-input, #ro-start-date, #ro-end-date { border-color:#dfe3e9 !important; border-radius:8px !important; }
+        #manual-search-input:focus, #store-picker-toggle:focus, #department-filter-select:focus { --tw-ring-color:#a9b9cf !important; }
+        #tab-operasional button, #tab-analytics button, #tab-rekap-ro button, #tab-batch-lookup button { transition:background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+        #tab-operasional button:not(.filter-btn):hover, #tab-analytics button:hover, #tab-rekap-ro button:hover, #tab-batch-lookup button:hover { box-shadow:0 4px 12px rgba(20,43,74,.10); }
+        #export-multi-btn, #export-btn { border-radius:9px !important; }
+        #preview-section { padding:16px; border:1px solid var(--line); border-radius:13px; background:#fff; }
+        #preview-section h2 { color:#172b49 !important; letter-spacing:-.02em; }
+        #export-multi-store-detail-btn { background:var(--navy) !important; border-radius:8px !important; }
+        .table-container { border-color:#e8e6e1 !important; border-radius:10px !important; box-shadow:none !important; }
+        #table-head { background:#f4f5f7 !important; color:#243650 !important; }
+        #table-head th { border-bottom:1px solid #e4e7ec; font-size:10px; letter-spacing:.04em; }
+        #table-body td { border-color:#efeee9 !important; font-size:11px; }
+        #table-body tr:hover { background:#f8fafc !important; }
+        #page-info, #analytics-page-info, #ro-page-info { color:#718096; }
+        #tab-analytics > div, #tab-rekap-ro > div, #tab-batch-lookup > div { border-radius:13px !important; box-shadow:none !important; }
+        #tab-analytics .table-container thead, #tab-rekap-ro .table-container thead { background:#f2f5f8 !important; color:#203653 !important; }
+        #store-picker-panel { border-color:#e5e2dc !important; border-radius:10px !important; box-shadow:0 16px 36px rgba(20,35,55,.14) !important; }
+        @media (max-width: 760px) {
+            .app-shell { padding:0 14px 28px !important; }
+            .brandbar { margin:0 -14px 18px; padding:11px 14px; }
+            .app-shell > h1 { font-size:22px !important; }
+            .brand-note { display:none; }
+            .app-shell .grid.grid-cols-2.md\\:grid-cols-5 > div { min-height:64px; padding:10px !important; }
+            .tab-btn { padding:11px 13px !important; }
+        }
+
     </style>
 </head>
 <body class="bg-gray-100 font-sans min-h-screen p-4 md:p-8 relative">
 
-    <div class="max-w-7xl mx-auto bg-white p-5 md:p-8 rounded-lg shadow-md">
+    <div class="app-shell max-w-[1500px] mx-auto bg-white p-5 md:p-8 rounded-lg shadow-md">
+    <div class="brandbar">
+        <div class="brandmark"><span class="brand-icon">▣</span><span><strong>SMARTLOOKUP</strong><small>GRAMEDIA 2026</small></span></div>
+        <div class="brand-note">PUSAT DATA &amp; ANALISIS</div>
+    </div>
+
         <h1 class="text-xl md:text-3xl font-extrabold text-gray-800 mb-2">Pusat Kontrol & Analisis Data</h1>
         <p class="text-sm md:text-base text-gray-600 mb-6">Pencarian Katalog, Multi-Sheet Export, Cabang Referensi, Analitik, & Rekap RO 2026.</p>
 
