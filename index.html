@@ -89,7 +89,7 @@
         <!-- TAB 1: OPERASIONAL & LOOKUP (FITUR 1-3) -->
         <!-- ============================================== -->
         <div id="tab-operasional" class="tab-content block">
-            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan</label><p class="text-xs text-emerald-800 mt-1">SOLD mengikuti bulan pilihan. EOH menampilkan snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL">Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV" selected>November 2026</option><option value="DES">Desember 2026</option></select></div>
+            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan</label><p class="text-xs text-emerald-800 mt-1">SOLD mengikuti bulan pilihan. EOH menampilkan snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL" selected>Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV">November 2026</option><option value="DES">Desember 2026</option></select></div>
             <!-- FITUR 1: Pencarian Manual BUKU & Multi-Kategori -->
             <div class="mb-6 p-4 md:p-6 bg-blue-50 rounded-xl border border-blue-200 shadow-sm">
                 <label class="block text-gray-800 font-bold mb-2">📘 Fitur 1: Pencarian Katalog Buku</label>
@@ -2741,7 +2741,8 @@
             navigator.clipboard.writeText(text).then(function() { alert("Data berhasil disalin! Silakan Paste (Ctrl+V) di WA atau Excel."); }, function(err) { fallbackCopyTextToClipboard(text); });
         }
 
-        function lihatDetail(idOrin,kodeBsoft,judulItem,harga,stokBsoft){
+        async function lihatDetail(idOrin,kodeBsoft,judulItem,harga,stokBsoft){
+            if (!(await ensureMonthlyHistoryLoaded())) return;
             document.getElementById('mdl-id').innerText=idOrin;document.getElementById('mdl-kode').innerText=kodeBsoft;document.getElementById('mdl-judul').innerText=judulItem;document.getElementById('mdl-harga').innerText=harga;document.getElementById('mdl-stokbsoft').innerText=stokBsoft;
             const db=dbMapByOrin[cleanStr(idOrin)];document.getElementById('mdl-kategori').innerText=db?(db['KATEGORI']||'-'):'-';document.getElementById('mdl-departement').innerText=getDepartmentValue(db)||'-';document.getElementById('mdl-rack').innerText=getRackValue(db)||'-';document.getElementById('mdl-pengarang').innerText=db?(db['PENGARANG']||'-'):'-';
             const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
@@ -2756,7 +2757,8 @@
         }
         function closeModal() { document.getElementById('detailModal').classList.add('hidden'); }
 
-        function lihatDetailKatalog(namaToko){
+        async function lihatDetailKatalog(namaToko){
+            if (!(await ensureMonthlyHistoryLoaded())) return;
             document.getElementById('mdl-store-name').innerText=namaToko;const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('store-pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;currentStoreFileName=`Data_Buku_${ds}_${namaToko.replace(/[^a-zA-Z0-9 ]/g,'').trim().replace(/\s+/g,'-').toUpperCase()}`;
             const rows=getCombinedItemRowsForStore(namaToko).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).map(x=>{const db=dbMapByOrin[cleanStr(x.idOrin)]||database.find(r=>cleanStr(r['ID ORIN'])===cleanStr(x.idOrin))||{};return {...x,judulItem:db['JUDUL ITEM']||x.judulItem||'-',harga:db['HARGA']??'-',stokBsoft:db['STOK BSOFT']??'-',kategori:db['KATEGORI']||'-',departement:getDepartmentValue(db)||'-',rack:getRackValue(db)||'-',monthly:selectedDataMonth==='ALL'?getMonthlyBreakdownForStoreItem(namaToko,x.idOrin):null};}).sort((a,b)=>b.valSold-a.valSold);currentValidRecords=rows;
             let sold=0,hist=0,current=0;const all=selectedDataMonth==='ALL';const heads=all?MONTH_ORDER_2026.map(m=>`<th>${MONTH_LABELS_2026[m.toLowerCase()]} SOLD</th>`).join(''):'';
