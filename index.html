@@ -89,7 +89,7 @@
         <!-- TAB 1: OPERASIONAL & LOOKUP (FITUR 1-3) -->
         <!-- ============================================== -->
         <div id="tab-operasional" class="tab-content block">
-            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan</label><p class="text-xs text-emerald-800 mt-1">SOLD mengikuti bulan pilihan. EOH menampilkan snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL" selected>Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV">November 2026</option><option value="DES">Desember 2026</option></select></div>
+            <div class="mb-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><label for="data-month-select" class="block text-sm font-bold text-emerald-900">📅 Periode Data Penjualan</label><p class="text-xs text-emerald-800 mt-1">SOLD mengikuti bulan pilihan. EOH menampilkan snapshot stok terbaru.</p></div><select id="data-month-select" onchange="changeDataMonth(this.value)" class="w-full sm:w-56 border border-emerald-300 bg-white rounded-lg p-2.5 text-sm font-semibold text-gray-800"><option value="ALL">Semua Bulan 2026</option><option value="JAN">Januari 2026</option><option value="FEB">Februari 2026</option><option value="MAR">Maret 2026</option><option value="APR">April 2026</option><option value="MEI">Mei 2026</option><option value="JUN">Juni 2026</option><option value="JUL">Juli 2026</option><option value="AGS">Agustus 2026</option><option value="SEP">September 2026</option><option value="OKT">Oktober 2026</option><option value="NOV" selected>November 2026</option><option value="DES">Desember 2026</option></select></div>
             <!-- FITUR 1: Pencarian Manual BUKU & Multi-Kategori -->
             <div class="mb-6 p-4 md:p-6 bg-blue-50 rounded-xl border border-blue-200 shadow-sm">
                 <label class="block text-gray-800 font-bold mb-2">📘 Fitur 1: Pencarian Katalog Buku</label>
@@ -542,8 +542,6 @@
         let monthlyStoreRecordsByToko = {};
         let monthlyItemSummaryByMonth = {};
         let selectedDataMonth = 'NOV';
-        let monthlyHistoryLoaded = false;
-        let monthlyHistoryPromise = null;
         let storeBranchMap = {}; 
         let availableCategories = new Set();
         
@@ -687,7 +685,7 @@
 
         async function loadData(forceRefresh = false) {
             const statusEl = document.getElementById('db-status');
-            statusEl.innerHTML = `Memuat database utama... ⏳`; 
+            statusEl.innerHTML = `Sedang Mengunduh Data... ⏳`; 
             statusEl.className = "text-blue-600 font-bold bg-blue-100 px-3 py-1 rounded-full text-xs";
             const btns = ['manual-search-input','store-search-input','file-upload','search-btn','search-store-btn', 'refresh-btn', 'ro-search-input'];
             btns.forEach(id => { if(document.getElementById(id)) document.getElementById(id).disabled = true; });
@@ -695,12 +693,11 @@
             try {
                 database = []; dataStore = []; dbMapByOrin = {}; dbMapByBsoft = {}; dbMapByTitlePrice = {};
                 storeSummaryMap = {}; storeRecordsByOrin = {}; storeRecordsByToko = {}; storeBranchMap = {}; monthlySalesMap = {};
-                if (forceRefresh) { monthlyHistoryLoaded = false; monthlyHistoryPromise = null; window.__monthlyStoreCsvText = null; await deleteMonthlyHistoryCache(); }
                 monthlyStoreRecordsByOrin = {}; monthlyStoreRecordsByToko = {}; monthlyItemSummaryByMonth = {};
                 rawDataRo = []; filteredRoData = [];
                 availableCategories.clear();
                 
-                let csvMainText, csvStoreText, csvBranchText, csvSalesText, csvRoText;
+                let csvMainText, csvStoreText, csvBranchText, csvSalesText, csvRoText, csvMonthlyStoreText;
                 
                 if (!forceRefresh && localStorage.getItem('cacheCsvMain') && localStorage.getItem('cacheCsvStore') && localStorage.getItem('cacheCsvBranch') && localStorage.getItem('cacheCsvSales') && localStorage.getItem('cacheCsvRo')) {
                     csvMainText = localStorage.getItem('cacheCsvMain');
@@ -710,12 +707,13 @@
                     csvRoText = localStorage.getItem('cacheCsvRo');
                 } else {
                     const cacheBuster = new Date().getTime();
-                    const [resMain, resStore, resBranch, resSales, resRo] = await Promise.all([ 
+                    const [resMain, resStore, resBranch, resSales, resRo, resMonthlyStore] = await Promise.all([ 
                         fetch(`${csvUrlMain}&t=${cacheBuster}`), 
                         fetch(`${csvUrlStore}&t=${cacheBuster}`), 
                         fetch(`${csvUrlBranch}&t=${cacheBuster}`), 
                         fetch(`${csvUrlSales}&t=${cacheBuster}`),
-                        fetch(`${csvUrlRo}&t=${cacheBuster}`)
+                        fetch(`${csvUrlRo}&t=${cacheBuster}`),
+                        fetch(`${csvUrlMonthlyStore}&t=${cacheBuster}`)
                     ]);
                     
                     csvMainText = await resMain.text(); 
@@ -723,6 +721,7 @@
                     csvBranchText = await resBranch.text();
                     csvSalesText = await resSales.text();
                     csvRoText = await resRo.text();
+                    csvMonthlyStoreText = await resMonthlyStore.text();
                     
                     try {
                         localStorage.setItem('cacheCsvMain', csvMainText);
@@ -732,6 +731,13 @@
                         localStorage.setItem('cacheCsvRo', csvRoText);
                     } catch (err) { console.warn("Cache quota exceeded"); }
                 }
+                if (!csvMonthlyStoreText) {
+                    const monthlyResponse = await fetch(`${csvUrlMonthlyStore}&t=${Date.now()}`);
+                    csvMonthlyStoreText = await monthlyResponse.text();
+                }
+                if (!csvMonthlyStoreText || csvMonthlyStoreText.toLowerCase().includes('<html')) throw new Error('Database bulanan tidak dapat diakses. Periksa izin akses Google Sheet.');
+                window.__monthlyStoreCsvText = csvMonthlyStoreText;
+
                 // 1. Parsing Master Buku
                 Papa.parse(csvMainText, {
                     header: true, skipEmptyLines: true,
@@ -855,6 +861,41 @@
                     }
                 });
 
+                // 3B. Parsing data histori per item, toko, dan bulan.
+                await new Promise(resolve => Papa.parse(window.__monthlyStoreCsvText || '', {header:true,skipEmptyLines:true,worker:true,complete:function(results){
+                    const aliases={JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
+                    const monthFromValue=value=>{
+                        if(value===null||value===undefined||value==='')return '';
+                        if(value instanceof Date&&!isNaN(value))return MONTH_ORDER_2026[value.getMonth()]||'';
+                        const raw=String(value).trim().replace(/^\uFEFF/,'');
+                        const upper=raw.toUpperCase();
+                        if(aliases[upper])return aliases[upper];
+                        if(/^\d{1,2}$/.test(raw)){const n=Number(raw);return n>=1&&n<=12?MONTH_ORDER_2026[n-1]:'';}
+                        const word=upper.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[\s/-]/)[0];
+                        if(aliases[word])return aliases[word];
+                        const parsed=new Date(raw);
+                        if(!isNaN(parsed)&&parsed.getFullYear()===2026)return MONTH_ORDER_2026[parsed.getMonth()];
+                        const mdy=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+                        if(mdy&&Number(mdy[3])===2026&&Number(mdy[1])>=1&&Number(mdy[1])<=12)return MONTH_ORDER_2026[Number(mdy[1])-1];
+                        return '';
+                    };
+                    results.data.forEach(row=>{
+                        const normalized={};Object.keys(row).forEach(k=>normalized[String(k).replace(/^\uFEFF/,'').trim().toLowerCase()]=row[k]);
+                        const rawId=normalized['item id']??normalized['item_id']??normalized['itemid']??normalized['id orin']??'';
+                        const id=cleanStr(rawId);
+                        const rawStore=normalized['nama toko']??normalized['toko']??'';
+                        const store=cleanStr(rawStore);
+                        const month=monthFromValue(normalized['bulan'])||monthFromValue(normalized['periode']);
+                        if(!id||!store||!month)return;
+                        const rec={rawOrin:String(rawId).trim(),orin:id,rawToko:String(rawStore).trim(),namaToko:store,judulItem:String(normalized['judul']??normalized['judul item']??''),sold:parseNum(normalized['sold (po)']??normalized['sold']??0),eoh:parseNum(normalized['eoh']??0),month};
+                        (monthlyStoreRecordsByOrin[month]??={});(monthlyStoreRecordsByOrin[month][id]??=[]).push(rec);
+                        (monthlyStoreRecordsByToko[month]??={});(monthlyStoreRecordsByToko[month][store]??=[]).push(rec);
+                        (monthlyItemSummaryByMonth[month]??={});(monthlyItemSummaryByMonth[month][id]??={totalSold:0,totalEoh:0}).totalSold+=rec.sold;
+                        monthlyItemSummaryByMonth[month][id].totalEoh+=rec.eoh;
+                    });
+                    resolve();
+                }}));
+
                 // 4. Parsing Data Penjualan Histori Bulanan
                 Papa.parse(csvSalesText, {
                     header: true, skipEmptyLines: true,
@@ -919,7 +960,7 @@
                     }
                 });
 
-                statusEl.innerHTML = `✅ Database utama siap (5 Database) · Histori dimuat saat dibutuhkan`; 
+                statusEl.innerHTML = `✅ Terhubung (6 Database)`; 
                 statusEl.className = "text-green-700 font-bold bg-green-100 px-3 py-1 rounded-full text-xs shadow-sm";
                 document.getElementById('summary-sku').innerText = database.length.toLocaleString('id-ID');
                 document.getElementById('summary-toko').innerText = Object.keys(storeRecordsByToko).length.toLocaleString('id-ID');
@@ -942,172 +983,6 @@
             }
         }
 
-        function openMonthlyHistoryCacheDb() {
-            return new Promise((resolve, reject) => {
-                if (!window.indexedDB) return reject(new Error('IndexedDB tidak didukung browser ini.'));
-                const request = indexedDB.open('smartlookup-gramedia-cache', 1);
-                request.onupgradeneeded = () => {
-                    if (!request.result.objectStoreNames.contains('datasets')) request.result.createObjectStore('datasets');
-                };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error || new Error('Gagal membuka cache histori.'));
-            });
-        }
-
-        async function getMonthlyHistoryCache() {
-            const db = await openMonthlyHistoryCacheDb();
-            return new Promise((resolve, reject) => {
-                const request = db.transaction('datasets', 'readonly').objectStore('datasets').get('monthly-store');
-                request.onsuccess = () => { const value = request.result; db.close(); resolve(value || null); };
-                request.onerror = () => { db.close(); reject(request.error); };
-            });
-        }
-
-        async function saveMonthlyHistoryCache(csvText) {
-            const db = await openMonthlyHistoryCacheDb();
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction('datasets', 'readwrite');
-                tx.objectStore('datasets').put({ csvText, savedAt: Date.now() }, 'monthly-store');
-                tx.oncomplete = () => { db.close(); resolve(true); };
-                tx.onerror = () => { db.close(); reject(tx.error); };
-                tx.onabort = () => { db.close(); reject(tx.error || new Error('Cache histori dibatalkan.')); };
-            });
-        }
-
-        async function deleteMonthlyHistoryCache() {
-            try {
-                const db = await openMonthlyHistoryCacheDb();
-                await new Promise((resolve, reject) => {
-                    const tx = db.transaction('datasets', 'readwrite');
-                    tx.objectStore('datasets').delete('monthly-store');
-                    tx.oncomplete = resolve;
-                    tx.onerror = () => reject(tx.error);
-                    tx.onabort = () => reject(tx.error || new Error('Penghapusan cache gagal.'));
-                });
-                db.close();
-            } catch (error) { console.warn('Cache histori tidak dapat dibersihkan:', error); }
-        }
-
-        async function ensureMonthlyHistoryLoaded() {
-            if (monthlyHistoryLoaded) return true;
-            if (monthlyHistoryPromise) return monthlyHistoryPromise;
-            const statusEl = document.getElementById('db-status');
-            monthlyHistoryPromise = (async () => {
-                try {
-                    let csvText = window.__monthlyStoreCsvText;
-                    if (!csvText) {
-                        try {
-                            const cached = await getMonthlyHistoryCache();
-                            if (cached && cached.csvText && Date.now() - cached.savedAt < 30 * 60 * 1000) csvText = cached.csvText;
-                        } catch (cacheError) { console.warn('Cache histori tidak tersedia:', cacheError); }
-                    }
-                    if (!csvText) {
-                        const response = await fetch(csvUrlMonthlyStore + '&t=' + Date.now());
-                        if (!response.ok) throw new Error('HTTP ' + response.status);
-                        csvText = await response.text();
-                        if (!csvText || csvText.toLowerCase().includes('<html')) throw new Error('Respons histori bukan CSV yang valid.');
-                        try { await saveMonthlyHistoryCache(csvText); } catch (cacheError) { console.warn('Histori berhasil diunduh tetapi tidak tersimpan di cache:', cacheError); }
-                    }
-                    if (!csvText || csvText.toLowerCase().includes('<html')) throw new Error('Database histori bulanan tidak dapat diakses.');
-                    window.__monthlyStoreCsvText = csvText;
-                    const parsedHistoryRows = await parseMonthlyHistoryCsv(csvText);
-                    if (!parsedHistoryRows) throw new Error('Histori bulanan kosong atau tidak dapat dibaca.');
-                    monthlyHistoryLoaded = true;
-                    statusEl.innerHTML = '✅ Database siap · Histori penjualan sudah dimuat';
-                    document.getElementById('summary-histori').innerText = Object.values(monthlyItemSummaryByMonth).reduce((n, month) => n + Object.keys(month).length, 0).toLocaleString('id-ID');
-                    return true;
-                } catch (error) {
-                    console.error('Gagal memuat histori bulanan:', error);
-                    statusEl.innerHTML = '⚠️ Histori belum tersedia · coba ulangi aksi';
-                    alert('Histori penjualan belum berhasil dimuat. Periksa koneksi lalu coba lagi. ' + (error.message || ''));
-                    return false;
-                } finally { monthlyHistoryPromise = null; }
-            })();
-            return monthlyHistoryPromise;
-        }
-
-        async function parseMonthlyHistoryCsv(csvText) {
-            monthlyStoreRecordsByOrin = {}; monthlyStoreRecordsByToko = {}; monthlyItemSummaryByMonth = {};
-            return new Promise((resolve, reject) => {
-                let settled = false;
-                let fallbackTimer = null;
-                const aliases = {JANUARI:'JAN',JAN:'JAN',FEBRUARI:'FEB',FEB:'FEB',MARET:'MAR',MAR:'MAR',APRIL:'APR',APR:'APR',MEI:'MEI',JUNI:'JUN',JUN:'JUN',JULI:'JUL',JUL:'JUL',AGUSTUS:'AGS',AGS:'AGS',SEPTEMBER:'SEP',SEP:'SEP',OKTOBER:'OKT',OKT:'OKT',NOVEMBER:'NOV',NOV:'NOV',DESEMBER:'DES',DES:'DES'};
-                const monthFromValue = value => {
-                    if (value === null || value === undefined || value === '') return '';
-                    if (value instanceof Date && !isNaN(value)) return MONTH_ORDER_2026[value.getMonth()] || '';
-                    const raw = String(value).trim().replace(/^\uFEFF/, '');
-                    const upper = raw.toUpperCase();
-                    if (aliases[upper]) return aliases[upper];
-                    if (/^\d{1,2}$/.test(raw)) { const n = Number(raw); return n >= 1 && n <= 12 ? MONTH_ORDER_2026[n - 1] : ''; }
-                    const word = upper.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[\s/-]/)[0];
-                    if (aliases[word]) return aliases[word];
-                    const parsed = new Date(raw);
-                    if (!isNaN(parsed) && parsed.getFullYear() === 2026) return MONTH_ORDER_2026[parsed.getMonth()] || '';
-                    const ymd = raw.match(/^(\d{4})[-/](\d{1,2})/);
-                    if (ymd && Number(ymd[1]) === 2026 && Number(ymd[2]) >= 1 && Number(ymd[2]) <= 12) return MONTH_ORDER_2026[Number(ymd[2]) - 1];
-                    const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-                    if (dmy && Number(dmy[3]) === 2026 && Number(dmy[2]) >= 1 && Number(dmy[2]) <= 12) return MONTH_ORDER_2026[Number(dmy[2]) - 1];
-                    return '';
-                };
-                const finish = results => {
-                    if (settled) return;
-                    settled = true;
-                    if (fallbackTimer) clearTimeout(fallbackTimer);
-                    try {
-                        if (!results || !Array.isArray(results.data)) throw new Error('Hasil parsing histori tidak valid.');
-                        let accepted = 0;
-                        const findValue = (row, names) => {
-                            for (const name of names) if (row[name] !== undefined && row[name] !== '') return row[name];
-                            return '';
-                        };
-                        results.data.forEach(row => {
-                            const normalized = {};
-                            Object.keys(row).forEach(k => normalized[String(k).replace(/^\uFEFF/, '').trim().toLowerCase()] = row[k]);
-                            const rawId = findValue(normalized, ['item id','item_id','itemid','id orin','orin','id item']);
-                            const id = cleanStr(rawId);
-                            const rawStore = findValue(normalized, ['nama toko','toko','store','nama store','cabang']);
-                            const store = cleanStr(rawStore);
-                            const month = monthFromValue(findValue(normalized, ['bulan','periode','month']));
-                            if (!id || !store || !month) return;
-                            const rec = {
-                                rawOrin: String(rawId).trim(), orin: id,
-                                rawToko: String(rawStore).trim(), namaToko: store,
-                                judulItem: String(findValue(normalized, ['judul','judul item','nama item','title']) || ''),
-                                sold: parseNum(findValue(normalized, ['sold (po)','sold','qty sold','terjual']) || 0),
-                                eoh: parseNum(findValue(normalized, ['eoh','stock akhir','stok akhir']) || 0),
-                                month
-                            };
-                            (monthlyStoreRecordsByOrin[month] ??= {});
-                            (monthlyStoreRecordsByOrin[month][id] ??= []).push(rec);
-                            (monthlyStoreRecordsByToko[month] ??= {});
-                            (monthlyStoreRecordsByToko[month][store] ??= []).push(rec);
-                            (monthlyItemSummaryByMonth[month] ??= {});
-                            (monthlyItemSummaryByMonth[month][id] ??= {totalSold:0,totalEoh:0}).totalSold += rec.sold;
-                            monthlyItemSummaryByMonth[month][id].totalEoh += rec.eoh;
-                            accepted++;
-                        });
-                        if (!accepted) {
-                            const headers = results.meta && results.meta.fields ? results.meta.fields.join(', ') : 'header tidak terbaca';
-                            throw new Error('Histori berhasil diunduh tetapi tidak ada baris yang cocok. Header terbaca: ' + headers);
-                        }
-                        resolve(accepted);
-                    } catch (error) {
-                        monthlyStoreRecordsByOrin = {}; monthlyStoreRecordsByToko = {}; monthlyItemSummaryByMonth = {};
-                        reject(error);
-                    }
-                };
-                const fallback = () => {
-                    if (settled) return;
-                    try {
-                        Papa.parse(csvText || '', {header:true, skipEmptyLines:true, worker:false, complete:finish, error:error => { if (!settled) { settled = true; reject(error); } }});
-                    } catch (error) { if (!settled) { settled = true; reject(error); } }
-                };
-                try {
-                    Papa.parse(csvText || '', {header:true, skipEmptyLines:true, worker:true, complete:finish, error:fallback});
-                    fallbackTimer = setTimeout(fallback, 20000);
-                } catch (error) { fallback(); }
-            });
-        }
         // ==========================================
         // FUNGSI TAB 3: REKAP RO 2026 PRO
         // ==========================================
@@ -1376,8 +1251,7 @@
             checkboxes.forEach(chk => chk.checked = status);
         }
 
-        async function searchBySelectedCategories() {
-            if (!(await ensureMonthlyHistoryLoaded())) return;
+        function searchBySelectedCategories() {
             if (database.length === 0) return alert("Database belum siap.");
             const checkboxes = document.querySelectorAll('input[name="cat-filter"]:checked');
             if (checkboxes.length === 0) return alert("Pilih minimal satu kategori terlebih dahulu.");
@@ -1517,8 +1391,7 @@
             (storeRecordsByToko[cleanStr(name)]||[]).forEach(r=>{const k=cleanStr(r.rawOrin);map[k]??={idOrin:r.rawOrin,judulItem:r.judulItem,valSold:0,valEohHist:0,valEohCurrent:0};map[k].valEohCurrent+=r.eoh||0;});
             return Object.values(map);
         }
-        async function changeDataMonth(month){
-            if (!(await ensureMonthlyHistoryLoaded())) { document.getElementById('data-month-select').value = selectedDataMonth; return; }
+        function changeDataMonth(month){
             selectedDataMonth=month;refreshProcessedMonthlyFields();
             if(!document.getElementById('detailModal').classList.contains('hidden'))lihatDetail(document.getElementById('mdl-id').innerText,document.getElementById('mdl-kode').innerText,document.getElementById('mdl-judul').innerText,document.getElementById('mdl-harga').innerText,document.getElementById('mdl-stokbsoft').innerText);
             if(!document.getElementById('storeModal').classList.contains('hidden'))lihatDetailKatalog(document.getElementById('mdl-store-name').innerText);
@@ -1750,19 +1623,6 @@
                 document.getElementById('export-multi-btn').classList.add('hidden');
                 alert("Buku atau kategori tidak ditemukan.");
             }
-            if (!monthlyHistoryLoaded) {
-                const requestedQuery = rawVal;
-                const requestedDepartment = selectedDepartment;
-                const statusEl = document.getElementById('db-status');
-                if (statusEl) statusEl.innerHTML = 'Hasil pencarian tampil · memuat histori SOLD di latar belakang…';
-                ensureMonthlyHistoryLoaded().then(loaded => {
-                    if (!loaded) return;
-                    if (document.getElementById('manual-search-input').value === requestedQuery &&
-                        cleanStr(document.getElementById('department-filter-select')?.value || '') === requestedDepartment) {
-                        refreshProcessedMonthlyFields();
-                    }
-                });
-            }
         }
 
         function searchStoreManual() {
@@ -1797,14 +1657,6 @@
                 document.getElementById('export-btn').classList.add('hidden');
                 document.getElementById('export-multi-btn').classList.add('hidden');
                 alert("Toko tidak ditemukan.");
-            }
-            if (!monthlyHistoryLoaded) {
-                const requestedQuery = rawVal;
-                const statusEl = document.getElementById('db-status');
-                if (statusEl) statusEl.innerHTML = 'Hasil pencarian tampil · memuat histori toko di latar belakang…';
-                ensureMonthlyHistoryLoaded().then(loaded => {
-                    if (loaded && document.getElementById('store-search-input').value === requestedQuery) searchStoreManual();
-                });
             }
         }
 
@@ -1842,8 +1694,7 @@
 
         function processExcelFile(file) {
             const reader = new FileReader();
-            reader.onload = async function(e) {
-                if (!(await ensureMonthlyHistoryLoaded())) return;
+            reader.onload = function(e) {
                 const workbook = XLSX.read(new Uint8Array(e.target.result), {type: 'array'});
                 const dataAsArrays = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1, defval: ""});
                 if (dataAsArrays.length === 0) return alert('File kosong!');
@@ -2259,8 +2110,7 @@
             generateAnalyticsData();
         }
 
-        async function generateAnalyticsData() {
-            if (!(await ensureMonthlyHistoryLoaded())) return;
+        function generateAnalyticsData() {
             currentSortMode = document.getElementById('analytic-sort').value;
             const keyword = cleanStr(document.getElementById('analytics-search-input').value);
             let combinedData = [];
@@ -2807,8 +2657,7 @@
             navigator.clipboard.writeText(text).then(function() { alert("Data berhasil disalin! Silakan Paste (Ctrl+V) di WA atau Excel."); }, function(err) { fallbackCopyTextToClipboard(text); });
         }
 
-        async function lihatDetail(idOrin,kodeBsoft,judulItem,harga,stokBsoft){
-            const historyPending = monthlyHistoryLoaded ? null : ensureMonthlyHistoryLoaded();
+        function lihatDetail(idOrin,kodeBsoft,judulItem,harga,stokBsoft){
             document.getElementById('mdl-id').innerText=idOrin;document.getElementById('mdl-kode').innerText=kodeBsoft;document.getElementById('mdl-judul').innerText=judulItem;document.getElementById('mdl-harga').innerText=harga;document.getElementById('mdl-stokbsoft').innerText=stokBsoft;
             const db=dbMapByOrin[cleanStr(idOrin)];document.getElementById('mdl-kategori').innerText=db?(db['KATEGORI']||'-'):'-';document.getElementById('mdl-departement').innerText=getDepartmentValue(db)||'-';document.getElementById('mdl-rack').innerText=getRackValue(db)||'-';document.getElementById('mdl-pengarang').innerText=db?(db['PENGARANG']||'-'):'-';
             const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
@@ -2820,19 +2669,16 @@
             document.getElementById('detailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;const monthly=all?MONTH_ORDER_2026.map(m=>`<td class="py-2 px-2 border-b">${x.monthly[m].sold}</td>`).join(''):'';return `<tr><td class="py-2 px-3 text-left border-b">${x.namaToko}</td><td class="py-2 px-3 border-b">${x.cabangRef}</td>${monthly}<td class="py-2 px-3 font-bold text-blue-600">${x.valSold}</td><td class="py-2 px-3 font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="30">Tidak ada data untuk periode ini.</td></tr>';
             const table=document.getElementById('detailBody').closest('table');const header=table?.querySelector('thead tr');if(header){header.innerHTML='<th>Nama Toko</th><th>Cabang Referensi</th>'+heads+'<th>Total SOLD 2026</th><th>EOH Terkini</th>';}
             document.getElementById('mdl-totalsold').innerText=sold;document.getElementById('mdl-totaleoh-current').innerText=current;document.getElementById('detailModal').classList.remove('hidden');setTimeout(()=>buildChartBuku(rows),100);
-            if(historyPending) historyPending.then(loaded=>{if(loaded&&!document.getElementById('detailModal').classList.contains('hidden')&&cleanStr(document.getElementById('mdl-id').innerText)===cleanStr(idOrin))lihatDetail(idOrin,kodeBsoft,judulItem,harga,stokBsoft);});
         }
         function closeModal() { document.getElementById('detailModal').classList.add('hidden'); }
 
-        async function lihatDetailKatalog(namaToko){
-            const historyPending = monthlyHistoryLoaded ? null : ensureMonthlyHistoryLoaded();
+        function lihatDetailKatalog(namaToko){
             document.getElementById('mdl-store-name').innerText=namaToko;const now=new Date(),ds=String(now.getDate()).padStart(2,'0')+String(now.getMonth()+1).padStart(2,'0')+now.getFullYear();document.getElementById('store-pdf-print-date').innerText=`${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;currentStoreFileName=`Data_Buku_${ds}_${namaToko.replace(/[^a-zA-Z0-9 ]/g,'').trim().replace(/\s+/g,'-').toUpperCase()}`;
             const rows=getCombinedItemRowsForStore(namaToko).filter(x=>x.valSold||x.valEohHist||x.valEohCurrent).map(x=>{const db=dbMapByOrin[cleanStr(x.idOrin)]||database.find(r=>cleanStr(r['ID ORIN'])===cleanStr(x.idOrin))||{};return {...x,judulItem:db['JUDUL ITEM']||x.judulItem||'-',harga:db['HARGA']??'-',stokBsoft:db['STOK BSOFT']??'-',kategori:db['KATEGORI']||'-',departement:getDepartmentValue(db)||'-',rack:getRackValue(db)||'-',monthly:selectedDataMonth==='ALL'?getMonthlyBreakdownForStoreItem(namaToko,x.idOrin):null};}).sort((a,b)=>b.valSold-a.valSold);currentValidRecords=rows;
             let sold=0,hist=0,current=0;const all=selectedDataMonth==='ALL';const heads=all?MONTH_ORDER_2026.map(m=>`<th>${MONTH_LABELS_2026[m.toLowerCase()]} SOLD</th>`).join(''):'';
             document.getElementById('storeDetailBody').innerHTML=rows.map(x=>{sold+=x.valSold;hist+=x.valEohHist;current+=x.valEohCurrent;const monthly=all?MONTH_ORDER_2026.map(m=>`<td>${x.monthly[m].sold}</td>`).join(''):'';return `<tr><td>${x.idOrin}</td><td class="text-left">${x.judulItem}</td><td>${x.harga}</td><td>${x.stokBsoft}</td><td>${x.kategori}</td><td>${x.departement}</td><td>${x.rack}</td>${monthly}<td class="font-bold text-blue-600">${x.valSold}</td><td class="font-bold text-green-600">${x.valEohCurrent}</td></tr>`;}).join('')||'<tr><td colspan="40">Tidak ada data untuk periode ini.</td></tr>';
             const table=document.getElementById('storeDetailBody').closest('table');const header=table?.querySelector('thead tr');if(header)header.innerHTML='<th>ID ORIN</th><th>Judul Item</th><th>Harga</th><th>Stok BSOFT</th><th>Kategori</th><th>DEPARTEMENT</th><th>RACK</th>'+heads+'<th>Total SOLD 2026</th><th>EOH Terkini</th>';
             document.getElementById('store-mdl-totalsold').innerText=sold;document.getElementById('store-mdl-totaleoh-current').innerText=current;document.getElementById('storeModal').classList.remove('hidden');setTimeout(()=>buildChartToko(rows),100);
-            if(historyPending) historyPending.then(loaded=>{if(loaded&&!document.getElementById('storeModal').classList.contains('hidden')&&cleanStr(document.getElementById('mdl-store-name').innerText)===cleanStr(namaToko))lihatDetailKatalog(namaToko);});
         }
         function closeStoreModal() { document.getElementById('storeModal').classList.add('hidden'); }
 
