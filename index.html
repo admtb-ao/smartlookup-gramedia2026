@@ -137,16 +137,24 @@
 
             <!-- Pencarian Manual TOKO -->
             <div class="mb-6 p-4 md:p-6 bg-purple-50 rounded-xl border border-purple-200 shadow-sm">
-                <label class="block text-gray-800 font-bold mb-2">🏪 Pencarian Khusus Toko</label>
-                <p class="text-xs md:text-sm text-gray-600 mb-3">Ketik nama toko. <b>(Kosongkan lalu Cari untuk memuat semua toko. Bisa cari banyak toko sekaligus, pisahkan dengan koma!)</b></p>
-                <div class="flex flex-col sm:flex-row gap-3">
+                <p class="text-xs md:text-sm text-gray-600 mb-3">Pilih satu atau beberapa toko. Daftar pilihan bisa dibuka saat diperlukan.</p>
+                <div class="flex flex-col sm:flex-row gap-3 items-start">
                     <div class="relative w-full">
-                        <input type="text" id="store-search-input" autocomplete="off" placeholder="Contoh: gajah mada,sudirman... (Atau kosongkan untuk lihat semua)" class="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" disabled>
-                        <ul id="f2-search-suggestions" class="absolute z-50 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto hidden mt-1 text-sm divide-y divide-gray-100"></ul>
+                        <button type="button" id="store-picker-toggle" class="w-full flex items-center justify-between gap-3 text-left border border-gray-300 bg-white p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50" disabled aria-expanded="false">
+                            <span id="store-picker-summary" class="text-sm text-gray-500">Memuat daftar toko...</span>
+                            <span class="flex items-center gap-2 shrink-0"><span id="store-picker-count" class="text-xs text-gray-500">0 dipilih</span><span aria-hidden="true">▾</span></span>
+                        </button>
+                        <div id="store-picker-panel" class="hidden absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-xl p-3">
+                            <input type="text" id="store-search-input" autocomplete="off" placeholder="Cari nama toko..." class="w-full border border-gray-300 p-2.5 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" disabled>
+                            <div class="flex items-center justify-between gap-2 py-2 text-xs">
+                                <button type="button" id="store-select-all" class="font-semibold text-purple-700 hover:underline">Pilih Semua</button>
+                                <button type="button" id="store-clear-selection" class="font-semibold text-gray-500 hover:underline">Hapus Pilihan</button>
+                            </div>
+                            <div id="store-picker-list" class="max-h-56 overflow-y-auto divide-y divide-gray-100"></div>
+                        </div>
+                        <div id="store-picker-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
                     </div>
-                    <button id="search-store-btn" onclick="searchStoreManual()" class="w-full sm:w-auto bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-8 rounded-lg shadow transition opacity-50 cursor-not-allowed" disabled>
-                        Cari Toko
-                    </button>
+                    <button id="search-store-btn" onclick="searchStoreManual()" class="w-full sm:w-auto bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-8 rounded-lg shadow transition opacity-50 cursor-not-allowed shrink-0" disabled>Cari Toko</button>
                 </div>
             </div>
 
@@ -1494,7 +1502,15 @@
         const f1Suggest = document.getElementById('f1-search-suggestions');
         
         const f2Input = document.getElementById('store-search-input');
-        const f2Suggest = document.getElementById('f2-search-suggestions');
+        const f2Suggest = null;
+        const selectedStoreNames = new Set();
+        const storePickerToggle = document.getElementById('store-picker-toggle');
+        const storePickerPanel = document.getElementById('store-picker-panel');
+        const storePickerList = document.getElementById('store-picker-list');
+        const storePickerSummary = document.getElementById('store-picker-summary');
+        const storePickerCount = document.getElementById('store-picker-count');
+        const storePickerChips = document.getElementById('store-picker-chips');
+        const storePickerSearch = document.getElementById('store-search-input');
         
         const f4Input = document.getElementById('analytics-search-input');
         const f4Suggest = document.getElementById('f4-search-suggestions');
@@ -1557,7 +1573,6 @@
 
         // Pasang Event Listener Keyboard untuk ke-4 Input Search
         setupAutocompleteKeyboard(f1Input, f1Suggest, searchManual, 'sugg-active-blue');
-        setupAutocompleteKeyboard(f2Input, f2Suggest, searchStoreManual, 'sugg-active-purple');
         setupAutocompleteKeyboard(f4Input, f4Suggest, generateAnalyticsData, 'sugg-active-emerald');
         setupAutocompleteKeyboard(roSearchInputEl, roSearchSuggestionsEl, applyRoFilter, 'sugg-active-orange');
 
@@ -1582,22 +1597,6 @@
             } else { f1Suggest.classList.add('hidden'); }
         });
 
-        f2Input.addEventListener('input', function() {
-            const keyword = cleanStr(this.value);
-            if (keyword.length < 2) { f2Suggest.classList.add('hidden'); return; }
-            let suggestions = new Set();
-            let storeNames = Object.keys(storeRecordsByToko);
-            for (let i = 0; i < storeNames.length; i++) {
-                if (cleanStr(storeNames[i]).includes(keyword)) suggestions.add(storeNames[i]);
-                if (suggestions.size >= 15) break;
-            }
-            if (suggestions.size > 0) {
-                f2Suggest.innerHTML = Array.from(suggestions).map(s => {
-                    return `<li class="px-3 py-2 hover:bg-purple-50 cursor-pointer text-gray-700 transition text-xs" onclick="selectF2Suggestion('${escapeAttr(s)}')">${s.replace(new RegExp(`(${keyword})`, 'gi'), '<span class="font-bold text-purple-600">$1</span>')}</li>`;
-                }).join('');
-                f2Suggest.classList.remove('hidden');
-            } else { f2Suggest.classList.add('hidden'); }
-        });
 
         f4Input.addEventListener('input', function() {
             const keyword = cleanStr(this.value);
@@ -1643,13 +1642,12 @@
         });
 
         function selectF1Suggestion(val) { f1Input.value = val; f1Suggest.classList.add('hidden'); searchManual(); }
-        function selectF2Suggestion(val) { f2Input.value = val; f2Suggest.classList.add('hidden'); searchStoreManual(); }
         function selectF4Suggestion(val) { f4Input.value = val; f4Suggest.classList.add('hidden'); generateAnalyticsData(); }
         function selectRoSuggestion(val) { roSearchInputEl.value = val; roSearchSuggestionsEl.classList.add('hidden'); applyRoFilter(); }
 
         document.addEventListener('click', function(e) {
             if (f1Input && !f1Input.contains(e.target) && !f1Suggest.contains(e.target)) f1Suggest.classList.add('hidden');
-            if (f2Input && !f2Input.contains(e.target) && !f2Suggest.contains(e.target)) f2Suggest.classList.add('hidden');
+            if (storePickerPanel && !storePickerPanel.contains(e.target) && !storePickerToggle.contains(e.target)) { storePickerPanel.classList.add('hidden'); storePickerToggle.setAttribute('aria-expanded','false'); }
             if (f4Input && !f4Input.contains(e.target) && !f4Suggest.contains(e.target)) f4Suggest.classList.add('hidden');
             if (roSearchInputEl && !roSearchInputEl.contains(e.target) && !roSearchSuggestionsEl.contains(e.target)) roSearchSuggestionsEl.classList.add('hidden');
         });
@@ -1711,21 +1709,51 @@
             }
         }
 
+        function getAvailableStoreNames() {
+            return [...new Set([...Object.keys(storeRecordsByToko), ...Object.keys(monthlyStoreRecordsByToko[selectedDataMonth] || {})])].sort((a,b)=>a.localeCompare(b,'id'));
+        }
+        function renderStorePicker() {
+            if (!storePickerList) return;
+            const names = getAvailableStoreNames();
+            const keyword = cleanStr(storePickerSearch.value);
+            const visible = names.filter(name => cleanStr(name).includes(keyword));
+            storePickerList.innerHTML = visible.length ? visible.map(name => {
+                const checked = selectedStoreNames.has(name) ? 'checked' : '';
+                return '<label class="flex items-center gap-2 px-2.5 py-2 hover:bg-purple-50 cursor-pointer text-sm"><input type="checkbox" class="store-picker-checkbox accent-purple-600" value="' + escapeAttr(name) + '" ' + checked + '><span class="text-gray-700">' + name + '</span></label>';
+            }).join('') : '<p class="text-xs text-gray-500 p-3">Toko tidak ditemukan.</p>';
+            storePickerCount.textContent = selectedStoreNames.size + ' dipilih';
+            storePickerSummary.textContent = selectedStoreNames.size ? selectedStoreNames.size + ' toko dipilih' : 'Pilih toko (kosong = semua toko)';
+            storePickerSummary.className = selectedStoreNames.size ? 'text-sm text-gray-800 font-medium' : 'text-sm text-gray-500';
+            const chips = [...selectedStoreNames];
+            storePickerChips.innerHTML = chips.slice(0,5).map(name => '<button type="button" data-remove-store="' + escapeAttr(name) + '" class="inline-flex items-center gap-1 rounded-full bg-purple-100 text-purple-800 px-2.5 py-1 text-xs">' + name + ' <span aria-hidden="true">×</span></button>').join('') + (chips.length>5 ? '<span class="text-xs text-gray-500 self-center">+' + (chips.length-5) + ' lainnya</span>' : '');
+        }
+        storePickerToggle.addEventListener('click', () => {
+            const opening = storePickerPanel.classList.contains('hidden');
+            storePickerPanel.classList.toggle('hidden', !opening);
+            storePickerToggle.setAttribute('aria-expanded', String(opening));
+            if (opening) storePickerSearch.focus();
+        });
+        storePickerSearch.addEventListener('input', renderStorePicker);
+        storePickerList.addEventListener('change', e => {
+            if (!e.target.matches('.store-picker-checkbox')) return;
+            if (e.target.checked) selectedStoreNames.add(e.target.value); else selectedStoreNames.delete(e.target.value);
+            renderStorePicker();
+        });
+        storePickerChips.addEventListener('click', e => {
+            const chip = e.target.closest('[data-remove-store]');
+            if (!chip) return;
+            selectedStoreNames.delete(chip.dataset.removeStore); renderStorePicker();
+        });
+        document.getElementById('store-select-all').addEventListener('click', () => {
+            const q = cleanStr(storePickerSearch.value);
+            getAvailableStoreNames().filter(name => !q || cleanStr(name).includes(q)).forEach(name => selectedStoreNames.add(name));
+            renderStorePicker();
+        });
+        document.getElementById('store-clear-selection').addEventListener('click', () => { selectedStoreNames.clear(); renderStorePicker(); });
         function searchStoreManual() {
             if (Object.keys(storeRecordsByToko).length === 0 && Object.keys(monthlyStoreRecordsByToko[selectedDataMonth] || {}).length === 0) return alert("Database Toko belum siap atau kosong.");
-            const rawVal = document.getElementById('store-search-input').value;
-
-            let uniqueStores = [...new Set([...Object.keys(storeRecordsByToko), ...Object.keys(monthlyStoreRecordsByToko[selectedDataMonth] || {})])];
-            let matchedStoreNames = [];
-
-            if (!rawVal.trim()) {
-                matchedStoreNames = uniqueStores;
-            } else {
-                const searchTerms = rawVal.toLowerCase().split(',').map(s => s.trim()).filter(s => s);
-                matchedStoreNames = uniqueStores.filter(storeName => {
-                    return searchTerms.some(term => storeName.includes(term));
-                });
-            }
+            const uniqueStores = getAvailableStoreNames();
+            const matchedStoreNames = selectedStoreNames.size ? uniqueStores.filter(name => selectedStoreNames.has(name)) : uniqueStores;
 
             if (matchedStoreNames.length > 0) {
                 processedData = matchedStoreNames.map(storeName => ({ 
