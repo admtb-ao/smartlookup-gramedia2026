@@ -1035,17 +1035,17 @@
                 const monthFromValue = value => {
                     if (value === null || value === undefined || value === '') return '';
                     if (value instanceof Date && !isNaN(value)) return MONTH_ORDER_2026[value.getMonth()] || '';
-                    const raw = String(value).trim().replace(/^\\uFEFF/, '');
+                    const raw = String(value).trim().replace(/^\uFEFF/, '');
                     const upper = raw.toUpperCase();
                     if (aliases[upper]) return aliases[upper];
-                    if (/^\\d{1,2}$/.test(raw)) { const n = Number(raw); return n >= 1 && n <= 12 ? MONTH_ORDER_2026[n - 1] : ''; }
-                    const word = upper.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').split(/[\\s/-]/)[0];
+                    if (/^\d{1,2}$/.test(raw)) { const n = Number(raw); return n >= 1 && n <= 12 ? MONTH_ORDER_2026[n - 1] : ''; }
+                    const word = upper.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[\s/-]/)[0];
                     if (aliases[word]) return aliases[word];
                     const parsed = new Date(raw);
                     if (!isNaN(parsed) && parsed.getFullYear() === 2026) return MONTH_ORDER_2026[parsed.getMonth()] || '';
-                    const ymd = raw.match(/^(\\d{4})[-/](\\d{1,2})/);
+                    const ymd = raw.match(/^(\d{4})[-/](\d{1,2})/);
                     if (ymd && Number(ymd[1]) === 2026 && Number(ymd[2]) >= 1 && Number(ymd[2]) <= 12) return MONTH_ORDER_2026[Number(ymd[2]) - 1];
-                    const dmy = raw.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+                    const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
                     if (dmy && Number(dmy[3]) === 2026 && Number(dmy[2]) >= 1 && Number(dmy[2]) <= 12) return MONTH_ORDER_2026[Number(dmy[2]) - 1];
                     return '';
                 };
@@ -1062,7 +1062,7 @@
                         };
                         results.data.forEach(row => {
                             const normalized = {};
-                            Object.keys(row).forEach(k => normalized[String(k).replace(/^\\uFEFF/, '').trim().toLowerCase()] = row[k]);
+                            Object.keys(row).forEach(k => normalized[String(k).replace(/^\uFEFF/, '').trim().toLowerCase()] = row[k]);
                             const rawId = findValue(normalized, ['item id','item_id','itemid','id orin','orin','id item']);
                             const id = cleanStr(rawId);
                             const rawStore = findValue(normalized, ['nama toko','toko','store','nama store','cabang']);
